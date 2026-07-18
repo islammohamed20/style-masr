@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class SheinProduct extends Model
+{
+    protected $fillable = [
+        'shein_id',
+        'shein_category',
+        'brand_name',
+        'brand_id',
+        'name',
+        'description',
+        'price',
+        'sale_price',
+        'currency',
+        'main_image_url',
+        'image_urls',
+        'url',
+        'variants_json',
+        'attributes_json',
+        'colors_json',
+        'sizes_json',
+        'color_images_json',
+        'status',
+        'category_id',
+        'product_id',
+        'import_notes',
+    ];
+
+    protected $casts = [
+        'price' => 'decimal:2',
+        'sale_price' => 'decimal:2',
+        'image_urls' => 'array',
+        'variants_json' => 'array',
+        'attributes_json' => 'array',
+        'colors_json' => 'array',
+        'sizes_json' => 'array',
+        'color_images_json' => 'array',
+    ];
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function scopePending($query)
+    {
+        return $query->where('status', 'pending');
+    }
+
+    public function scopeSelected($query)
+    {
+        return $query->where('status', 'selected');
+    }
+
+    public function scopeImported($query)
+    {
+        return $query->where('status', 'imported');
+    }
+
+    public function scopeByCategory($query, string $category)
+    {
+        return $query->where('shein_category', $category);
+    }
+}

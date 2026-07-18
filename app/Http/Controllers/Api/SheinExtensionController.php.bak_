@@ -1,0 +1,159 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\SheinProduct;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class SheinExtensionController extends Controller
+{
+    public function pushProducts(Request $request)
+    {
+        $request->validate([
+            'products' => 'required|array',
+            'products.*.shein_id' => 'required|string',
+            'products.*.shein_category' => 'required|string',
+            'products.*.brand_name' => 'nullable|string',
+            'products.*.name' => 'nullable|string',
+            'products.*.description' => 'nullable|string',
+            'products.*.price' => 'nullable|numeric',
+            'products.*.sale_price' => 'nullable|numeric',
+            'products.*.currency' => 'nullable|string|max:10',
+            'products.*.main_image_url' => 'nullable|string',
+            'products.*.image_urls' => 'nullable|array',
+            'products.*.url' => 'nullable|string',
+            'products.*.variants_json' => 'nullable|array',
+            'products.*.attributes_json' => 'nullable|array',
+            'products.*.colors_json' => 'nullable|array',
+            'products.*.sizes_json' => 'nullable|array',
+            'products.*.color_images_json' => 'nullable|array',
+            // Seller fields
+            'products.*.seller_name' => 'nullable|string',
+            'products.*.seller_store_url' => 'nullable|string',
+            'products.*.seller_rating' => 'nullable|string',
+            'products.*.seller_followers' => 'nullable|string',
+            'products.*.seller_response_rate' => 'nullable|string',
+            'products.*.seller_ship_on_time' => 'nullable|string',
+            'products.*.seller_location' => 'nullable|string',
+            'products.*.seller_type' => 'nullable|string',
+            'products.*.seller_phone' => 'nullable|string',
+        ]);
+
+        $created = 0;
+        $updated = 0;
+        $skipped = 0;
+
+        foreach ($request->products as $productData) {
+            $existing = SheinProduct::where('shein_id', $productData['shein_id'])->first();
+
+            if ($existing) {
+                if ($existing->status === 'imported') {
+                    $skipped++;
+                    continue;
+                }
+                $existing->update([
+                    'name' => $productData['name'] ?? $existing->name,
+                    'description' => $productData['description'] ?? $existing->description,
+                    'price' => $productData['price'] ?? $existing->price,
+                    'sale_price' => $productData['sale_price'] ?? $existing->sale_price,
+                    'currency' => $productData['currency'] ?? $existing->currency,
+                    'main_image_url' => $productData['main_image_url'] ?? $existing->main_image_url,
+                    'image_urls' => $productData['image_urls'] ?? $existing->image_urls,
+                    'url' => $productData['url'] ?? $existing->url,
+                    'variants_json' => $productData['variants_json'] ?? $existing->variants_json,
+                    'attributes_json' => $productData['attributes_json'] ?? $existing->attributes_json,
+                    'colors_json' => $productData['colors_json'] ?? $existing->colors_json,
+                    'sizes_json' => $productData['sizes_json'] ?? $existing->sizes_json,
+                    'color_images_json' => $productData['color_images_json'] ?? $existing->color_images_json,
+                    'shein_category' => $productData['shein_category'] ?? $existing->shein_category,
+                    'brand_name' => $productData['brand_name'] ?? $existing->brand_name,
+                    // Seller fields
+                    'seller_name' => $productData['seller_name'] ?? $existing->seller_name,
+                    'seller_store_url' => $productData['seller_store_url'] ?? $existing->seller_store_url,
+                    'seller_rating' => $productData['seller_rating'] ?? $existing->seller_rating,
+                    'seller_followers' => $productData['seller_followers'] ?? $existing->seller_followers,
+                    'seller_response_rate' => $productData['seller_response_rate'] ?? $existing->seller_response_rate,
+                    'seller_ship_on_time' => $productData['seller_ship_on_time'] ?? $existing->seller_ship_on_time,
+                    'seller_location' => $productData['seller_location'] ?? $existing->seller_location,
+                    'seller_type' => $productData['seller_type'] ?? $existing->seller_type,
+                    'seller_phone' => $productData['seller_phone'] ?? $existing->seller_phone,
+                ]);
+                $updated++;
+            } else {
+                SheinProduct::create([
+                    'shein_id' => $productData['shein_id'],
+                    'shein_category' => $productData['shein_category'],
+                    'brand_name' => $productData['brand_name'] ?? null,
+                    'name' => $productData['name'] ?? null,
+                    'description' => $productData['description'] ?? null,
+                    'price' => $productData['price'] ?? null,
+                    'sale_price' => $productData['sale_price'] ?? null,
+                    'currency' => $productData['currency'] ?? 'USD',
+                    'main_image_url' => $productData['main_image_url'] ?? null,
+                    'image_urls' => $productData['image_urls'] ?? null,
+                    'url' => $productData['url'] ?? null,
+                    'variants_json' => $productData['variants_json'] ?? null,
+                    'attributes_json' => $productData['attributes_json'] ?? null,
+                    'colors_json' => $productData['colors_json'] ?? null,
+                    'sizes_json' => $productData['sizes_json'] ?? null,
+                    'color_images_json' => $productData['color_images_json'] ?? null,
+                    'status' => 'pending',
+                    // Seller fields
+                    'seller_name' => $productData['seller_name'] ?? null,
+                    'seller_store_url' => $productData['seller_store_url'] ?? null,
+                    'seller_rating' => $productData['seller_rating'] ?? null,
+                    'seller_followers' => $productData['seller_followers'] ?? null,
+                    'seller_response_rate' => $productData['seller_response_rate'] ?? null,
+                    'seller_ship_on_time' => $productData['seller_ship_on_time'] ?? null,
+                    'seller_location' => $productData['seller_location'] ?? null,
+                    'seller_type' => $productData['seller_type'] ?? null,
+                    'seller_phone' => $productData['seller_phone'] ?? null,
+                ]);
+                $created++;
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم استقبال المنتجات بنجاح",
+            'data' => [
+                'created' => $created,
+                'updated' => $updated,
+                'skipped' => $skipped,
+            ],
+        ]);
+    }
+
+    public function getCategories()
+    {
+        $categories = SheinProduct::select('shein_category')
+            ->selectRaw('COUNT(*) as count')
+            ->selectRaw("SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count")
+            ->selectRaw("SUM(CASE WHEN status = 'selected' THEN 1 ELSE 0 END) as selected_count")
+            ->selectRaw("SUM(CASE WHEN status = 'imported' THEN 1 ELSE 0 END) as imported_count")
+            ->groupBy('shein_category')
+            ->orderBy('shein_category')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $categories,
+        ]);
+    }
+
+    public function getStatus()
+    {
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'total' => SheinProduct::count(),
+                'pending' => SheinProduct::where('status', 'pending')->count(),
+                'selected' => SheinProduct::where('status', 'selected')->count(),
+                'imported' => SheinProduct::where('status', 'imported')->count(),
+                'skipped' => SheinProduct::where('status', 'skipped')->count(),
+            ],
+        ]);
+    }
+}

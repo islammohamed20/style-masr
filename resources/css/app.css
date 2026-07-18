@@ -1,0 +1,140 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        --gold: #C9A84C;
+        --gold-light: #FFF9EC;
+        --black-primary: #1A1A1A;
+        --white-surface: #FFFFFF;
+        --off-white-card: #F9F8F5;
+        --border-color: #E8E6E2;
+        --border-light: #F0EFEB;
+        --text-primary: #1A1A1A;
+        --text-secondary: #6B6B6B;
+        --text-hint: #B0AEAA;
+        --flash-red: #E63946;
+        --success-green: #2D6A4F;
+        --teal: #1A7A6E;
+    }
+
+    /* ✅ Protect FontAwesome icons from Cairo font override */
+    .fa, .fas, .far, .fal, .fad, .fab,
+    .fa-solid, .fa-regular, .fa-light, .fa-duotone, .fa-brands {
+        font-family: "Font Awesome 6 Free", "Font Awesome 6 Brands", "FontAwesome" !important;
+        font-style: normal;
+        -webkit-font-smoothing: antialiased;
+    }
+}
+
+@layer components {
+    .btn-primary {
+        @apply bg-[#1A1A1A] hover:bg-gray-800 text-white font-semibold py-3 px-6 rounded-lg transition duration-200 focus:outline-none;
+    }
+
+    .btn-primary-solid {
+        @apply bg-[#C9A84C] hover:bg-[#A88A3A] text-white font-semibold py-3 px-6 rounded-lg transition duration-200 focus:outline-none;
+    }
+
+    .btn-gold {
+        @apply bg-[#C9A84C] hover:bg-[#A88A3A] text-white font-semibold py-3 px-6 rounded-lg transition duration-200 focus:outline-none;
+    }
+
+    .btn-secondary {
+        @apply bg-gray-100 hover:bg-gray-200 text-[#1A1A1A] font-semibold py-2 px-6 rounded-lg transition duration-200 focus:outline-none;
+    }
+
+    .btn-outline {
+        @apply border-2 border-[#C9A84C] text-[#C9A84C] hover:bg-[#FFF9EC] font-semibold py-2 px-6 rounded-lg transition duration-200 focus:outline-none;
+    }
+
+    .card {
+        @apply bg-white rounded-xl shadow-card border border-[#E8E6E2] overflow-hidden;
+    }
+
+    .card-surface {
+        @apply bg-[#F9F8F5] rounded-xl border border-[#E8E6E2] overflow-hidden;
+    }
+
+    .input-field {
+        @apply w-full px-4 py-3 border border-[#E8E6E2] rounded-lg focus:border-[#C9A84C] focus:ring-1 focus:ring-[#C9A84C] transition duration-200 text-[#1A1A1A] bg-[#F5F4F0] placeholder:text-[#B0AEAA];
+    }
+
+    .input-pill {
+        @apply w-full px-5 py-2.5 border border-[#E8E6E2] rounded-pill focus:border-[#C9A84C] focus:ring-1 focus:ring-[#C9A84C] transition duration-200 text-[#1A1A1A] bg-[#F5F4F0] placeholder:text-[#B0AEAA];
+    }
+
+    .chip {
+        @apply inline-flex items-center border border-[#E8E6E2] rounded-pill px-3.5 py-1.5 text-sm text-[#1A1A1A] transition-colors duration-150 cursor-pointer;
+    }
+
+    .chip-active {
+        @apply bg-[#1A1A1A] text-white border-[#1A1A1A];
+    }
+
+    .badge {
+        @apply inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-full;
+    }
+
+    .badge-sale {
+        @apply badge bg-[#E63946] text-white;
+    }
+
+    .badge-new {
+        @apply badge bg-[#2D6A4F] text-white;
+    }
+
+    .text-price {
+        @apply font-poppins font-bold text-[#1A1A1A];
+    }
+
+    .text-price-old {
+        @apply font-poppins text-[#B0AEAA] line-through;
+    }
+
+    .section-header {
+        @apply flex items-center justify-between mb-4;
+    }
+
+    .section-title {
+        @apply text-lg font-bold text-[#1A1A1A];
+    }
+
+    .section-link {
+        @apply text-sm text-[#C9A84C] font-semibold;
+    }
+}
+
+/* ===== Marquee RTL Animation (Mobile Announcement Bar) ===== */
+@keyframes marquee-rtl {
+    0%   { transform: translateX(-50%); }
+    100% { transform: translateX(0%); }
+}
+.animate-marquee-rtl {
+    display: inline-flex;
+    animation: marquee-rtl 22s linear infinite;
+    will-change: transform;
+}
+
+/* ===== Chip Selected State (Product Attributes) ===== */
+.chip.selected,
+button.chip.selected {
+    background-color: #1A1A1A;
+    color: #ffffff;
+    border-color: #1A1A1A;
+}
+
+/* ===== App Fade-in Page Transition ===== */
+@keyframes appFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+main {
+    animation: appFadeIn 0.35s ease-out;
+}
+
+/* ===== Product card hover lift ===== */
+.group:hover .main-img {
+    transform: scale(1.04);
+}

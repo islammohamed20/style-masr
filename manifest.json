@@ -1,0 +1,16 @@
+{
+  "name": "Style Masr",
+  "short_name": "StyleMasr",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#d4af37",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 128x128 256x256 512x512",
+      "type": "image/x-icon"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+<?php
+
+use App\Http\Controllers\Api\SheinExtensionController;
+use Illuminate\Support\Facades\Route;
+
+// Shein Chrome Extension API
+Route::post('/api/shein/products', [SheinExtensionController::class, 'pushProducts']);
+Route::get('/api/shein/categories', [SheinExtensionController::class, 'getCategories']);
+Route::get('/api/shein/status', [SheinExtensionController::class, 'getStatus']);
