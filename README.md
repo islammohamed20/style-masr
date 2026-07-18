@@ -1,66 +1,245 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<div align="center">
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+# Style Masr | ستايل مصر
 
-## About Laravel
+### متجر إلكتروني متكامل للأزياء — مبني بـ Laravel
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+[![Laravel](https://img.shields.io/badge/Laravel-11.x-FF2D20?logo=laravel&logoColor=white)](https://laravel.com)
+[![PHP](https://img.shields.io/badge/PHP-8.2+-777BB4?logo=php&logoColor=white)](https://php.net)
+[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.x-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+</div>
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## نظرة عامة
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+**Style Masr** هو متجر إلكتروني متكامل للأزياء مصمم خصيصًا للسوق المصري، مستوحى من تجربة المستخدم في متاجر مثل SheIN. يدعم المشروع استيراد المنتجات تلقائيًا من SheIN، إدارة الطلبات والشحن، نظام كوبونات، إشعارات WhatsApp، والمصادقة الثنائية (2FA)، مع واجهة عربية كاملة (RTL) وتصميم متجاوب.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+---
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## الميزات الرئيسية
 
-## Laravel Sponsors
+### المتجر (Frontend)
+- **صفحة رئيسية** ديناميكية: بنرات إعلانية، منتجات جديدة، الأكثر مبيعًا، فئات مميزة، عروض فلاش
+- **صفحة المنتجات** مع فلاتر متقدمة (فئة، ماركة، سعر، ألوان، مقاسات) وترتيب وتقسيم صفحات
+- **صفحة تفاصيل المنتج**: صور متعددة، ألوان، مقاسات، تقييمات ومراجعات
+- **سلة تسوق** كاملة (إضافة، تحديث كمية، حذف)
+- **إتمام الطلب (Checkout)** مع عناوين الشحن وطرق الدفع
+- **قائمة المفضلة (Wishlist)**
+- **ملف المستخدم**: الطلبات، العناوين، الإعدادات
+- **دعم ثنائي اللغة** (عربي / إنجليزي) مع RTL كامل
+- **PWA** (تطبيق ويب تقدمي) مع Service Worker
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### لوحة التحكم (Admin)
+- **لوحة تحكم** بإحصائيات شاملة (مبيعات، طلبات، منتجات، عملاء)
+- **إدارة المنتجات** CRUD كامل + variants + صور + ألوان
+- **إدارة الفئات والماركات**
+- **إدارة الطلبات** وتتبع الحالات
+- **إدارة الكوبونات** وعروض الفلاش
+- **إدارة البنرات الإعلانية** والصفحات الثابتة
+- **إدارة الشحن** (طرق وأسعار)
+- **إدارة العملاء**
+- **نظام الإشعارات** الإدارية
+- **قوالب البريد الإلكتروني** وسجل الرسائل
+- **قوالب WhatsApp** ومراقبة الرسائل
+- **إعدادات الموقع** العامة
+- **وضع الصيانة** (Maintenance Mode)
 
-### Premium Partners
+### استيراد من SheIN
+- **متصفح منتجات SheIN** داخل لوحة التحكم
+- **مزامنة تلقائية** للمنتجات من SheIN إلى المتجر
+- **تحويل العملات** (SAR → EGP)
+- **إدارة المخزون** المستورد
+- **API للإضافة (Extension)** لمزامنة المنتجات مباشرة من المتصفح
+- **تكامل Reqable** لمراقبة وحل المشاكل
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+### الأمان والمصادقة
+- **مصادقة ثنائية (2FA)** عبر Google Authenticator
+- **Passkeys / WebAuthn** للمصادقة البيومترية
+- **OTP** عبر البريد الإلكتروني أو الهاتف
+- **Laravel Sanctum** لمصادقة API
+- **حماية مسارات Admin** بجلسات منفصلة
 
-## Contributing
+---
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## التقنيات المستخدمة
 
-## Code of Conduct
+| التقنية | الإصدار |
+|---------|---------|
+| Laravel | 11.x |
+| PHP | 8.2+ |
+| MySQL | - |
+| Tailwind CSS | 3.x |
+| Vite | 6.x |
+| Alpine.js | 3.x |
+| Laravel Breeze | 2.x |
+| Laravel Sanctum | 4.x |
+| Google2FA | 3.x |
+| WebAuthn | 5.x |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## هيكل المشروع
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```
+style-masr/
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/
+│   │   │   ├── Admin/          # 26 متحكم إداري
+│   │   │   ├── Api/            # 6 متحكمات API (SheIN, Reqable)
+│   │   │   ├── Auth/           # 13 متحكم مصادقة
+│   │   │   └── ...             # متحكمات الواجهة
+│   │   └── ...
+│   └── Models/                 # 35+ موديل
+├── database/
+│   └── migrations/             # 75+ ملف هجرة
+├── resources/
+│   └── views/
+│       ├── admin/              # 81 ملف Blade إداري
+│       ├── auth/               # صفحات المصادقة
+│       ├── products/           # صفحات المنتجات
+│       ├── cart/               # سلة التسوق
+│       ├── checkout/           # إتمام الطلب
+│       ├── shein/              # صفحات استيراد SheIN
+│       ├── layouts/            # القوالب الرئيسية
+│       └── components/         # مكونات Blade
+├── routes/
+│   ├── web.php                 # مسارات الواجهة والإدارة
+│   ├── api.php                 # مسارات API
+│   └── auth.php                # مسارات المصادقة
+├── config/                     # إعدادات Laravel
+└── public/                     # الملفات العامة
+```
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## التثبيت
+
+### المتطلبات
+- PHP 8.2+
+- MySQL
+- Node.js 18+
+- Composer
+- npm
+
+### الخطوات
+
+```bash
+# 1. استنساخ المشروع
+git clone https://github.com/islammohamed20/style-masr.git
+cd style-masr
+
+# 2. تثبيت حزم PHP
+composer install
+
+# 3. تثبيت حزم JavaScript
+npm install
+
+# 4. نسخ ملف البيئة
+cp .env.example .env
+
+# 5. توليد مفتاح التطبيق
+php artisan key:generate
+
+# 6. إعداد قاعدة البيانات في .env
+#    DB_DATABASE=style_masr
+#    DB_USERNAME=your_user
+#    DB_PASSWORD=your_password
+
+# 7. تشغيل الهجرات
+php artisan migrate
+
+# 8. تشغيل Seeders (بيانات تجريبية)
+php artisan db:seed
+
+# 9. بناء الأصول
+npm run build
+
+# 10. تشغيل الخادم
+php artisan serve
+```
+
+---
+
+## الأوامر المفيدة
+
+```bash
+# تشغيل بيئة التطوير
+php artisan serve          # خادم Laravel
+npm run dev                # خادم Vite (Hot Reload)
+
+# بناء للإنتاج
+npm run build
+
+# قاعدة البيانات
+php artisan migrate        # تشغيل الهجرات
+php artisan db:seed        # بيانات تجريبية
+php artisan migrate:fresh --seed  # إعادة تعيين كاملة
+
+# مسح الكاش
+php artisan cache:clear
+php artisan config:clear
+php artisan view:clear
+php artisan route:clear
+
+# إنشاء رمز (للتطبيقات الخارجية)
+php artisan generate_token.php
+```
+
+---
+
+## المسارات الرئيسية
+
+| المسار | الوصف |
+|--------|-------|
+| `/` | الصفحة الرئيسية |
+| `/products` | قائمة المنتجات |
+| `/product/{slug}` | تفاصيل المنتج |
+| `/cart` | سلة التسوق |
+| `/checkout` | إتمام الطلب |
+| `/wishlist` | المفضلة |
+| `/login` | تسجيل الدخول |
+| `/register` | إنشاء حساب |
+| `/admin` | لوحة التحكم |
+| `/admin/products` | إدارة المنتجات |
+| `/admin/orders` | إدارة الطلبات |
+| `/admin/shein` | استيراد من SheIN |
+
+---
+
+## API
+
+يحتوي المشروع على API للمزامنة مع إضافة المتصفح:
+
+- `POST /api/shein/extension/products` — استيراد منتج من SheIN
+- `GET /api/shein/extension/stock` — التحقق من المخزون
+- `POST /api/reqable/report` — تقارير Reqable
+
+المصادقة عبر **Laravel Sanctum** (Bearer Token).
+
+---
+
+## الأمان
+
+- جميع كلمات المرور مشفرة بـ bcrypt
+- حماية CSRF في جميع النماذج
+- مصادقة ثنائية (2FA) اختيارية
+- جلسات إدارية منفصلة
+- التحقق من المدخلات (Validation) في جميع الطلبات
+
+---
+
+## الترخيص
+
+هذا المشروع مرخص تحت رخصة [MIT](https://opensource.org/licenses/MIT).
+
+---
+
+<div align="center">
+
+**تطوير:** [islammohamed20](https://github.com/islammohamed20)
+
+</div>
