@@ -396,48 +396,49 @@
 
             <p x-show="validationMessage" x-text="validationMessage" class="text-sm text-sale"></p>
 
-{{-- Qty + Add to cart --}}
-            {{-- Quantity selector --}}
-            <div class="flex items-center gap-4">
-                <span class="text-sm font-medium text-ink">{{ __('messages.ui.quantity') }}</span>
-                <div class="flex items-center border border-line-strong rounded-[6px] h-11">
-                    <button type="button" @click="qty = Math.max(1, qty - 1)" aria-label="-"
-                            class="w-11 h-full flex items-center justify-center text-muted hover:text-ink transition text-lg font-light">
-                        −
+{{-- Quantity, add to bag, wishlist, buy now --}}
+            <div class="flex flex-col gap-2.5">
+                <p x-show="qty > 1" x-cloak class="flex items-center justify-between text-sm text-muted">
+                    <span>{{ __('messages.ui.total_for_qty') }}</span>
+                    <span class="font-extrabold text-ink tabular-nums" x-text="@js($curPre) + totalPrice + @js($curPost)"></span>
+                </p>
+
+                <div class="flex items-stretch gap-2.5 h-14">
+                    <div class="qty-stepper" role="group" aria-label="{{ __('messages.ui.quantity') }}">
+                        <button type="button" @click="qty = Math.max(1, qty - 1)" :disabled="qty <= 1"
+                                aria-label="{{ __('messages.ui.qty_decrease') }}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M5 12h14"/></svg>
+                        </button>
+                        <output class="w-8 text-center text-base font-bold text-ink tabular-nums select-none" x-text="qty" aria-live="polite">1</output>
+                        <button type="button" @click="qty = Math.min(maxQty, qty + 1)" :disabled="qty >= maxQty"
+                                aria-label="{{ __('messages.ui.qty_increase') }}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                        </button>
+                    </div>
+
+                    <button type="submit" class="btn-cart btn-primary flex-1 min-w-0 !px-3 text-base" :disabled="adding" :aria-busy="adding">
+                        <svg x-show="!adding" class="hidden min-[380px]:block w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 8.25h13.5l-1 12H6.25l-1-12zM9 8.25V7a3 3 0 016 0v1.25"/></svg>
+                        <svg x-show="adding" x-cloak class="w-5 h-5 shrink-0 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                        <span class="truncate">{{ __('messages.ui.add_to_bag') }}</span>
                     </button>
-                    <span x-text="qty" class="w-10 text-center text-ink text-sm tabular-nums select-none"></span>
-                    <button type="button" @click="qty++" aria-label="+"
-                            class="w-11 h-full flex items-center justify-center text-muted hover:text-ink transition text-lg font-light">
-                        +
+
+                    @auth
+                    <button type="button" @click="toggleWishlist($event)" aria-label="{{ __('messages.ui.wishlist') }}" aria-pressed="{{ $inWishlist ? 'true' : 'false' }}"
+                            class="w-14 shrink-0 rounded-[6px] border flex items-center justify-center transition
+                                   {{ $inWishlist ? 'border-ink text-red-500' : 'border-line-strong text-ink hover:border-ink' }}">
+                        <i class="{{ $inWishlist ? 'fas' : 'far' }} fa-heart text-xl"></i>
                     </button>
+                    @else
+                    <button type="button" onclick="toggleWishlistAjax('{{ $product->id }}', this)" aria-label="{{ __('messages.ui.wishlist') }}"
+                            class="w-14 shrink-0 rounded-[6px] border border-line-strong flex items-center justify-center text-ink hover:border-ink transition">
+                        <i class="far fa-heart text-xl"></i>
+                    </button>
+                    @endauth
                 </div>
-            </div>
 
-            {{-- CTA Buttons row --}}
-            <div class="grid grid-cols-[1fr_auto] gap-3">
-
-                {{-- Add to Cart --}}
-                <button type="submit" class="btn-cart btn-primary h-14 text-base">
-                    {{ __('messages.ui.add_to_bag') }}
-                </button>
-
-                {{-- Wishlist --}}
-                @auth
-                <button type="button" @click="toggleWishlist($event)" aria-label="{{ __('messages.ui.wishlist') }}"
-                        class="w-14 h-14 flex-shrink-0 rounded-[6px] border flex items-center justify-center transition
-                               {{ $inWishlist ? 'border-ink text-red-500' : 'border-line-strong text-ink hover:border-ink' }}">
-                    <i class="{{ $inWishlist ? 'fas' : 'far' }} fa-heart text-lg"></i>
-                </button>
-                @else
-                <button type="button" onclick="toggleWishlistAjax('{{ $product->id }}', this)" aria-label="{{ __('messages.ui.wishlist') }}"
-                        class="w-14 h-14 flex-shrink-0 rounded-[6px] border border-line flex items-center justify-center text-ink hover:border-ink transition">
-                    <i class="far fa-heart text-lg"></i>
-                </button>
-                @endauth
-
-                {{-- Buy Now --}}
-                <button type="button" @click="handleBuyNow($event)" class="btn-outline col-span-2 h-14 text-base">
-                    {{ __('messages.ui.buy_now') }}
+                <button type="button" @click="handleBuyNow($event)" class="btn-outline w-full h-14 text-base" :disabled="buying" :aria-busy="buying">
+                    <svg x-show="buying" x-cloak class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                    <span>{{ __('messages.ui.buy_now') }}</span>
                 </button>
             </div>
         </form>
@@ -705,6 +706,8 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
         selectedAttrs: {},
         selectedAttrLabels: {},
         qty: 1,
+        adding: false,
+        buying: false,
         priceRange:      priceRange || null,
         currentPrice:    priceRange ? priceRange.min : (baseSale ?? basePrice),
         currentOldPrice: priceRange ? null : (baseSale ? basePrice : null),
@@ -734,6 +737,15 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
                 return fmt.format(Math.round(this.priceRange.min)) + ' - ' + fmt.format(Math.round(this.priceRange.max));
             }
             return new Intl.NumberFormat('en-US').format(Math.round(this.currentPrice));
+        },
+        // Highest quantity the stepper allows: the chosen variant's stock (or the product's), at most 10.
+        get maxQty() {
+            const v = this.selectedVariant ? this.variantsMap[this.selectedVariant] : null;
+            const stock = Number(v ? v.stock : {{ (int) ($product->stock_quantity ?? 0) }});
+            return Math.max(1, Math.min(10, stock > 0 ? stock : 10));
+        },
+        get totalPrice() {
+            return new Intl.NumberFormat('en-US').format(Math.round(Number(this.currentPrice) * this.qty));
         },
         get displayOldPrice() {
             return this.currentOldPrice
@@ -791,27 +803,34 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
         },
 
         async handleAddToCart(event) {
+            if (this.adding || this.buying) return;
+            this.adding = true;
+            try { await this.addToBag(event.target); } finally { this.adding = false; }
+        },
+
+        // Checks the choices, adds the item and resolves true only when the cart took it.
+        async addToBag(form) {
+            if (this.qty > this.maxQty) this.qty = this.maxQty;
             if (!this.isVariantProduct()) {
                 // For imported products, add color/size as hidden inputs
                 if (this.isImported && this.liveStock === false) {
                     this.validationMessage = @js(__('messages.ui.msg_product_unavailable'));
-                    return;
+                    return false;
                 }
                 if (this.isImported && this.sizeSoldOut) {
                     this.validationMessage = @js(__('messages.ui.msg_size_unavailable'));
-                    return;
+                    return false;
                 }
                 if (this.isImported && this.liveColors.length > 0 && this.liveSelectedColorIdx === null) {
                     this.validationMessage = @js(__('messages.ui.msg_choose_color'));
-                    return;
+                    return false;
                 }
                 if (this.isImported && this.liveSizes.length > 0 && this.liveSelectedSizeIdx === null) {
                     this.validationMessage = @js(__('messages.ui.msg_choose_size'));
-                    return;
+                    return false;
                 }
 
                 // Add hidden inputs for live color/size
-                const form = event.target;
                 if (this.liveSelectedColor) {
                     this.addOrUpdateHiddenInput(form, 'selected_color', this.liveSelectedColor);
                 }
@@ -819,8 +838,7 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
                     this.addOrUpdateHiddenInput(form, 'selected_size', this.liveSelectedSize);
                 }
 
-                await this.submitCartAjax(form);
-                return;
+                return await this.submitCartAjax(form);
             }
 
             const colorGroup = this.getColorGroup();
@@ -831,23 +849,23 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
 
             if (!hasColor && !hasSize) {
                 this.validationMessage = @js(__('messages.ui.msg_choose_color_size'));
-                return;
+                return false;
             }
             if (!hasColor) {
                 this.validationMessage = @js(__('messages.ui.msg_choose_color'));
-                return;
+                return false;
             }
             if (!hasSize) {
                 this.validationMessage = @js(__('messages.ui.msg_choose_size'));
-                return;
+                return false;
             }
             if (!this.selectedVariant) {
                 this.validationMessage = @js(__('messages.ui.msg_choose_options'));
-                return;
+                return false;
             }
 
             this.validationMessage = '';
-            await this.submitCartAjax(event.target);
+            return await this.submitCartAjax(form);
         },
 
         async submitCartAjax(form) {
@@ -858,13 +876,19 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
                     headers: {'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content, 'X-Requested-With': 'XMLHttpRequest'},
                     body: formData
                 });
-                const data = await res.json();
-                document.dispatchEvent(new CustomEvent('cart-updated'));
-                if (data.message) {
-                    this.$dispatch('toast', { message: data.message });
+                const data = await res.json().catch(() => ({}));
+                const ok = res.ok && data.success !== false;
+                if (ok) document.dispatchEvent(new CustomEvent('cart-updated'));
+                const message = data.message || (data.errors ? Object.values(data.errors).flat()[0] : '');
+                if (ok && message) {
+                    this.$dispatch('toast', { message });
+                } else if (!ok) {
+                    this.validationMessage = message || @js(__('messages.ui.msg_add_failed'));
                 }
+                return ok;
             } catch (e) {
                 form.submit();
+                return false;
             }
         },
 
@@ -1018,39 +1042,15 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
         prevImage() { this.goToImage((this.activeIndex - 1 + this.images.length) % this.images.length); },
         nextImage() { this.goToImage((this.activeIndex + 1) % this.images.length); },
 
-        handleBuyNow(event) {
-            // validate first
-            const colorGroup = this.getColorGroup();
-            const secondaryGroup = this.getSecondaryGroup();
-            const hasColor = colorGroup ? !!this.selectedAttrs[colorGroup.id] : true;
-            const hasSize  = secondaryGroup ? !!this.selectedAttrs[secondaryGroup.id] : true;
-
-            if (this.isVariantProduct() && (!hasColor || !hasSize || !this.selectedVariant)) {
-                this.validationMessage = @js(__('messages.ui.msg_choose_color_then_size'));
-                return;
-            }
-            this.validationMessage = '';
-
-            // Submit the form then redirect to checkout
-            const form = this.$el.querySelector('form.flex.flex-col');
+        async handleBuyNow() {
+            if (this.adding || this.buying) return;
+            const form = document.getElementById('product-form');
             if (!form) return;
-
-            // Add hidden redirect field
-            let redirectInput = form.querySelector('input[name="buy_now"]');
-            if (!redirectInput) {
-                redirectInput = document.createElement('input');
-                redirectInput.type = 'hidden';
-                redirectInput.name = 'buy_now';
-                form.appendChild(redirectInput);
-            }
-            redirectInput.value = '1';
-
-            // Override action to add item then redirect
-            const originalAction = form.action;
-            form.addEventListener('submit', () => {
-                setTimeout(() => { window.location.href = '{{ route("checkout.index") }}'; }, 400);
-            }, { once: true });
-            form.requestSubmit ? form.requestSubmit() : form.submit();
+            this.buying = true;
+            let ok = false;
+            try { ok = await this.addToBag(form); } finally { if (!ok) this.buying = false; }
+            // Go to checkout only once the item is really in the bag; keep the spinner while the page changes.
+            if (ok) window.location.href = '{{ route("checkout.index") }}';
         },
 
         init() {

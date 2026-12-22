@@ -141,6 +141,13 @@
     .container-lux {
         @apply mx-auto w-full max-w-[1320px] px-3 sm:px-5 lg:px-6;
     }
+    /* Quantity stepper on the product page */
+    .qty-stepper {
+        @apply inline-flex items-center shrink-0 rounded-[6px] border border-line-strong;
+    }
+    .qty-stepper > button {
+        @apply w-11 h-full inline-flex items-center justify-center text-ink transition hover:bg-ivory-200 disabled:text-muted-300 disabled:hover:bg-transparent disabled:cursor-not-allowed;
+    }
     /* Size boxes on product cards */
     .size-chip {
         @apply inline-flex items-center justify-center h-[22px] min-w-[26px] px-1 rounded-[4px] border border-line text-[11px] font-bold leading-none text-ink whitespace-nowrap;
