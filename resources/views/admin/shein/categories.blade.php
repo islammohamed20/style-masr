@@ -37,7 +37,7 @@
                     $categoryId = $category['id'] ?? $category['CategoryId'] ?? $category['category_id'] ?? '';
                     $categoryName = $category['name'] ?? $category['Name'] ?? $category['category_name'] ?? 'بدون اسم';
                     $categorySlug = strtolower(str_replace(' ', '-', $categoryName));
-                    $sheinUrl = "https://www.shein.com/{$categorySlug}-cc-{$categoryId}.html";
+                    $sheinUrl = "https://ar.shein.com/{$categorySlug}-cc-{$categoryId}.html";
                 @endphp
                 <div class="border border-gray-200 rounded-lg p-4 hover:border-pink-500 hover:shadow-md transition">
                     <div class="flex items-start justify-between mb-2">

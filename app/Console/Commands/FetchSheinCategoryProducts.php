@@ -250,7 +250,7 @@ class FetchSheinCategoryProducts extends Command
     {
         $extension = pathinfo(parse_url($imageUrl, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION);
         $extension = $extension ?: 'webp';
-        $localPath = sprintf('products/shein-%s-%d.%s', preg_replace('/^sh-/i', '', $goodsId), $index, $extension);
+        $localPath = sprintf('products/sm-%s-%d.%s', preg_replace('/^sh-/i', '', $goodsId), $index, $extension);
         $fullPath = storage_path('app/public/' . $localPath);
 
         $dir = dirname($fullPath);

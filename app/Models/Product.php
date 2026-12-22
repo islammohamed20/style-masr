@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HidesSupplier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Product extends Model
 {
-    use SoftDeletes;
+    use HidesSupplier, SoftDeletes;
+
+    private array $supplierText = [
+        'name_ar', 'name_en', 'description_ar', 'description_en', 'short_description_ar', 'short_description_en',
+        'meta_title_ar', 'meta_title_en', 'meta_description_ar', 'meta_description_en',
+    ];
 
     protected $fillable = [
         'name_ar', 'name_en', 'slug', 'sku',
@@ -101,6 +107,19 @@ class Product extends Model
     public function sheinProduct(): BelongsTo
     {
         return $this->belongsTo(SheinProduct::class);
+    }
+
+    /** Importers name products without a usable title "shein-<id>"; the address must not say so. */
+    public function setSlugAttribute(?string $slug): void
+    {
+        // Slugs built from a raw product name can carry the supplier's name anywhere, not only at the start
+        $this->attributes['slug'] = $slug === null ? null : preg_replace(['/^shein-(sh-)?/', '/-shein(?=-|$)/'], ['sm-', ''], $slug);
+    }
+
+    /** The code customers may see: the stored SKU of imported products names the supplier. */
+    public function getPublicSkuAttribute(): string
+    {
+        return preg_replace('/^SHEIN-/i', 'SM-', (string) $this->sku);
     }
 
     public function getDiscountPercentageAttribute(): ?float

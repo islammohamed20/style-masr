@@ -35,7 +35,7 @@
                         <td class="px-4 py-3 font-medium">{{ $user->name }}</td>
                         <td class="px-4 py-3">{{ $user->email }}</td>
                         <td class="px-4 py-3">
-                            @if($user->email_verified_at)
+                            @if($user->is_active)
                             <span class="text-green-600 text-xs font-medium">مفعل</span>
                             @else
                             <span class="text-yellow-600 text-xs font-medium">غير مفعل</span>
@@ -48,8 +48,9 @@
                                     <i class="fas fa-edit"></i>
                                 </a>
                                 @if($user->id !== auth()->id())
-                                <form action="{{ route('control-style.users.destroy', $user) }}" method="POST" onsubmit="return confirm('هل أنت متأكد؟')">
+                                <form action="{{ route('control-style.users.destroy', $user) }}" method="POST" onsubmit="const code = prompt('أدخل كود Google Authenticator لتأكيد الحذف'); if (!code) return false; this.two_factor_code.value = code; return confirm('هل أنت متأكد؟');">
                                     @csrf @method('DELETE')
+                                    <input type="hidden" name="two_factor_code" value="">
                                     <button class="text-red-600 hover:text-red-900"><i class="fas fa-trash"></i></button>
                                 </form>
                                 @endif

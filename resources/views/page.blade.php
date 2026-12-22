@@ -89,10 +89,10 @@
 @endphp
 
 @section("content")
-<div class="legal-page-wrapper" style="background: linear-gradient(180deg, var(--gold-light) 0%, #FFFFFF 400px);">
+<div class="legal-page-wrapper" style="background: linear-gradient(180deg, var(--gold-light) 0%, var(--app-bg) 400px);">
 
     {{-- Hero Header --}}
-    <div class="legal-hero" style="background: linear-gradient(135deg, #1A1A1A 0%, #2D2D2D 100%);">
+    <div class="legal-hero" style="background: linear-gradient(135deg, #111111 0%, #2D2D2D 100%);">
         <div class="legal-hero-pattern"></div>
         <div class="legal-hero-content">
             <div class="legal-hero-icon" style="background: linear-gradient(135deg, var(--gold) 0%, var(--gold-hover) 100%);">
@@ -108,7 +108,7 @@
         </div>
         <div class="legal-hero-wave">
             <svg viewBox="0 0 1440 80" fill="none" preserveAspectRatio="none">
-                <path d="M0 80L60 70C120 60 240 40 360 35C480 30 600 40 720 45C840 50 960 50 1080 45C1200 40 1320 30 1380 25L1440 20V80H0Z" fill="#FFFFFF"/>
+                <path d="M0 80L60 70C120 60 240 40 360 35C480 30 600 40 720 45C840 50 960 50 1080 45C1200 40 1320 30 1380 25L1440 20V80H0Z" style="fill:var(--app-bg)"/>
             </svg>
         </div>
     </div>
@@ -208,8 +208,8 @@
 }
 .legal-hero-pattern {
     position: absolute; inset: 0;
-    background-image: radial-gradient(circle at 20% 50%, rgba(201,168,76,0.08) 0%, transparent 50%),
-                      radial-gradient(circle at 80% 20%, rgba(201,168,76,0.06) 0%, transparent 40%);
+    background-image: radial-gradient(circle at 20% 50%, rgba(255,255,255,0.08) 0%, transparent 50%),
+                      radial-gradient(circle at 80% 20%, rgba(255,255,255,0.06) 0%, transparent 40%);
     pointer-events: none;
 }
 .legal-hero-content {
@@ -224,8 +224,9 @@
     display: flex; align-items: center; justify-content: center;
     margin: 0 auto 1.25rem;
     font-size: 1.75rem;
-    color: #fff;
-    box-shadow: 0 8px 32px rgba(201,168,76,0.3);
+    
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    color: rgb(var(--c-paper));
 }
 .legal-hero-title {
     font-size: 1.75rem;
@@ -285,7 +286,7 @@
     .legal-toc-inner {
         position: sticky;
         top: 5.5rem;
-        background: #fff;
+        background: var(--white-surface);
         border: 1px solid var(--border-color);
         border-radius: 16px;
         padding: 1.25rem;
@@ -328,7 +329,7 @@
 }
 .legal-toc-link.active {
     background: linear-gradient(135deg, var(--gold) 0%, var(--gold-hover) 100%);
-    color: #fff;
+    color: rgb(var(--c-paper));
     font-weight: 600;
 }
 .legal-toc-number {
@@ -344,7 +345,7 @@
 }
 .legal-toc-link.active .legal-toc-number {
     background: rgba(255,255,255,0.25);
-    color: #fff;
+    color: rgb(var(--c-paper));
 }
 .legal-toc-text { flex: 1; }
 
@@ -373,7 +374,7 @@
 
 /* Content Body */
 .legal-content {
-    background: #fff;
+    background: var(--white-surface);
     border: 1px solid var(--border-color);
     border-radius: 20px;
     padding: 1.5rem;
@@ -477,8 +478,8 @@
 .legal-contact-card {
     margin-top: 2rem;
     padding: 1.5rem;
-    background: linear-gradient(135deg, var(--gold-light) 0%, #FFFCF2 100%);
-    border: 1px solid rgba(201,168,76,0.2);
+    background: linear-gradient(135deg, var(--gold-light) 0%, var(--gold-light) 100%);
+    border: 1px solid var(--border-color);
     border-radius: 16px;
     display: flex;
     flex-direction: column;
@@ -498,9 +499,9 @@
     background: linear-gradient(135deg, var(--gold) 0%, var(--gold-hover) 100%);
     display: flex; align-items: center; justify-content: center;
     font-size: 1.25rem;
-    color: #fff;
+    color: rgb(var(--c-paper));
     flex-shrink: 0;
-    box-shadow: 0 4px 16px rgba(201,168,76,0.25);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.18);
 }
 .legal-contact-text { flex: 1; }
 .legal-contact-text h4 {
@@ -529,19 +530,19 @@
     font-weight: 600;
     text-decoration: none;
     background: linear-gradient(135deg, var(--gold) 0%, var(--gold-hover) 100%);
-    color: #fff;
+    color: rgb(var(--c-paper));
     transition: all 0.2s ease;
     white-space: nowrap;
 }
 .legal-contact-btn:hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 16px rgba(201,168,76,0.3);
-    color: #fff;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    color: rgb(var(--c-paper));
 }
 .legal-contact-btn-outline {
     background: transparent;
     color: var(--gold-hover);
-    border: 1px solid rgba(201,168,76,0.3);
+    border: 1px solid var(--border-color);
 }
 .legal-contact-btn-outline:hover {
     background: var(--gold-light);
@@ -557,14 +558,14 @@
     width: 44px; height: 44px;
     border-radius: 50%;
     background: linear-gradient(135deg, var(--gold) 0%, var(--gold-hover) 100%);
-    color: #fff;
+    color: rgb(var(--c-paper));
     border: none;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 1rem;
-    box-shadow: 0 4px 20px rgba(201,168,76,0.35);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.18);
     opacity: 0;
     visibility: hidden;
     transform: translateY(10px);
@@ -578,7 +579,7 @@
 }
 .legal-back-to-top:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 24px rgba(201,168,76,0.45);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.18);
 }
 
 /* Mobile TOC */

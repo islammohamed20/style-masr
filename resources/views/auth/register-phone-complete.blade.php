@@ -6,8 +6,7 @@
 <div class="relative min-h-[80vh] flex items-center justify-center py-12 px-4">
     <!-- Background Image -->
     <div class="absolute inset-0 z-0">
-        <img src="{{ asset('storage/categories/dresses.png') }}" alt="Background" class="w-full h-full object-cover">
-        <div class="absolute inset-0 bg-black/60"></div>
+        <div class="absolute inset-0 bg-ivory"></div>
     </div>
 
     <!-- Complete Registration Card -->
@@ -27,7 +26,7 @@
             <div class="mb-4">
                 <label for="phone" class="block font-semibold mb-2 text-gray-700">رقم الهاتف</label>
                 <div class="relative">
-                    <span class="absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400">
+                    <span class="absolute inset-y-0 right-0 flex items-center pr-4 text-muted-300">
                         <i class="fas fa-phone"></i>
                     </span>
                     <input id="phone" type="tel" value="{{ $phone }}" readonly class="input-field pr-12 font-sans text-left bg-gray-100" dir="ltr">
@@ -39,7 +38,7 @@
             <div class="mb-4">
                 <label for="name" class="block font-semibold mb-2 text-gray-700">الاسم الكامل</label>
                 <div class="relative">
-                    <span class="absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400">
+                    <span class="absolute inset-y-0 right-0 flex items-center pr-4 text-muted-300">
                         <i class="fas fa-user"></i>
                     </span>
                     <input id="name" type="text" name="name" value="{{ old('name') }}" required autofocus class="input-field pr-12 font-sans" placeholder="مثال: سارة أحمد">
@@ -51,7 +50,7 @@
             <div class="mb-4">
                 <label for="email" class="block font-semibold mb-2 text-gray-700">البريد الإلكتروني</label>
                 <div class="relative">
-                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-400">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-muted-300">
                         <i class="fas fa-envelope"></i>
                     </span>
                     <input id="email" type="email" name="email" value="{{ old('email') }}" required class="input-field pl-12 font-sans text-left" placeholder="example@email.com" dir="ltr">
@@ -63,7 +62,7 @@
             <div class="mb-4">
                 <label for="password" class="block font-semibold mb-2 text-gray-700">كلمة المرور</label>
                 <div class="relative">
-                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-400">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-muted-300">
                         <i class="fas fa-lock"></i>
                     </span>
                     <input id="password" type="password" name="password" required class="input-field pl-12 font-sans text-left" placeholder="••••••••" dir="ltr">
@@ -86,7 +85,7 @@
             <div class="mb-8">
                 <label for="password_confirmation" class="block font-semibold mb-2 text-gray-700">تأكيد كلمة المرور</label>
                 <div class="relative">
-                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-400">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-muted-300">
                         <i class="fas fa-lock"></i>
                     </span>
                     <input id="password_confirmation" type="password" name="password_confirmation" required class="input-field pl-12 font-sans text-left" placeholder="••••••••" dir="ltr">

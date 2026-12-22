@@ -1,1335 +1,249 @@
 @extends('layouts.frontend')
 
-@section('title', 'Style Masr - ' . __('messages.site_tagline'))
-@section('description', 'اكتشفي أحدث صيحات الموضة والأزياء العصرية من Style Masr - متجر الأزياء الأول في مصر')
+@section('title', 'Style Masr — ' . __('messages.site_tagline'))
+@section('description', __('messages.ui.footer_about'))
+@section('body_bg', 'bg-ivory')
 
 @section('content')
 @php
-    $sliderInterval = \App\Models\Setting::get('slider_interval', 4000);
-    $sliderDesktopInterval = \App\Models\Setting::get('slider_desktop_interval', 5000);
-    $sliderEffect = \App\Models\Setting::get('slider_effect', 'fade');
-    $sliderTransitionDuration = \App\Models\Setting::get('slider_transition_duration', 500);
-    $quickShoppingLinks = [
-        [
-            'label' => __('messages.home.new_arrivals'),
-            'subtitle' => 'اختيارات الموسم التي وصلت مؤخرًا',
-            'href' => route('products.index', ['filter' => 'new']),
-            'icon' => 'fa-solid fa-star',
-        ],
-        [
-            'label' => __('messages.home.bestsellers'),
-            'subtitle' => 'الأكثر طلبًا هذا الأسبوع',
-            'href' => route('products.index', ['sort' => 'random']),
-            'icon' => 'fa-solid fa-fire-flame-curved',
-        ],
-        [
-            'label' => __('messages.home.flash_sale'),
-            'subtitle' => 'أسعار أسرع قبل نفاد الكمية',
-            'href' => route('products.index', ['filter' => 'sale']),
-            'icon' => 'fa-solid fa-bolt',
-        ],
-        [
-            'label' => __('messages.home.shop_by_category'),
-            'subtitle' => 'ابدئي من الفئة الأقرب لأسلوبك',
-            'href' => route('products.index'),
-            'icon' => 'fa-solid fa-table-cells-large',
-        ],
-    ];
-    $trustHighlights = [
-        ['value' => '500+', 'label' => 'شحن مجاني بعد'],
-        ['value' => '24/7', 'label' => 'دعم ومتابعة'],
-        ['value' => '100%', 'label' => 'دفع آمن وسريع'],
-    ];
+    $isRtl = app()->getLocale() === 'ar';
+    $storefront = app(\App\Services\StorefrontService::class);
+    $sliderInterval = max(3500, (int) \App\Models\Setting::get('slider_desktop_interval', 6000));
+    $freeShipAmount = money(\App\Models\Setting::get('free_shipping_threshold', 500));
+    $catName = fn ($cat) => $isRtl ? $cat['name_ar'] : ($cat['name_en'] ?: $cat['name_ar']);
+    $listing = fn ($params = []) => route('products.index', $params);
+
+    // Small tiles beside the hero: banners on one side, categories on the other.
+    $sideTiles = $sideBanners->map(fn ($b) => [
+        'title' => localized($b, 'title'),
+        'url' => $b->link_url ?: $listing(),
+        'image' => $storefront->imageUrl($b->image_desktop ?: $b->image_mobile),
+    ])->filter(fn ($t) => $t['image'])->values();
+    $categoryTiles = $categories->filter(fn ($c) => $c['cover'])->take(3)->map(fn ($c) => [
+        'title' => $catName($c),
+        'url' => $listing(['category' => $c['slug']]),
+        'image' => $c['cover'],
+    ])->values();
+    if ($categoryTiles->count() < 3) $categoryTiles = collect();
+
+    $trust = array_filter([
+        app(\App\Services\Payment\PaymentService::class)->isAvailable('cod') ? ['M3 6.5h18v11H3zM12 14.6a2.6 2.6 0 100-5.2 2.6 2.6 0 000 5.2z', __('messages.ui.cod')] : null,
+        ['M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19.7a1.7 1.7 0 100-3.4 1.7 1.7 0 000 3.4zM17.5 19.7a1.7 1.7 0 100-3.4 1.7 1.7 0 000 3.4z', __('messages.ui.ship_free_over', ['amount' => $freeShipAmount])],
+        ['M4 9h14l-3-3M20 15H6l3 3', __('messages.ui.returns_14')],
+    ]);
+
+    $tabs = collect([
+        ['label' => __('messages.ui.for_you'), 'url' => $listing(['per' => 20, 'seed' => $feedSeed])],
+        ['label' => __('messages.ui.new_in'), 'url' => $listing(['per' => 20, 'filter' => 'new'])],
+    ])->concat($categories->take(5)->map(fn ($c) => ['label' => $catName($c), 'url' => $listing(['per' => 20, 'category' => $c['slug']])]));
 @endphp
 
-
-{{-- ============================================================
-     HERO BANNER SLIDER
-============================================================ --}}
-@if($heroBanners->isNotEmpty())
-{{-- Mobile Hero (200px) --}}
-<section class="md:hidden relative w-full overflow-hidden" style="height:min(60vw,320px);">
-    <div class="relative h-full w-full" id="heroSliderMobile">
-        @foreach($heroBanners as $index => $banner)
-        <div class="absolute inset-0 hero-slide {{ $index === 0 ? 'opacity-100 z-10' : 'opacity-0 z-0' }} {{ $sliderEffect === 'slide' ? '' : 'transition-opacity' }} duration-{{ $sliderTransitionDuration }}"
-             data-slide="{{ $index }}">
-            <img src="{{ asset('storage/' . ($banner->image_mobile ?? $banner->image_desktop)) }}"
-                 alt="{{ localized($banner, 'title') }}"
-                 loading="{{ $index === 0 ? 'eager' : 'lazy' }}"
-                 class="w-full h-full object-cover">
-            <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent flex items-end">
-                <div class="p-4 w-full">
-                    <h2 class="text-white text-2xl font-black leading-tight max-w-[14rem]">{{ localized($banner, 'title') }}</h2>
-                    @if(localized($banner, 'description'))
-                    <p class="mt-1.5 text-white/80 text-xs leading-5 max-w-[16rem]">{{ localized($banner, 'description') }}</p>
-                    @endif
-                    @if($banner->link_url)
-                    <a href="{{ $banner->link_url }}" class="inline-flex items-center gap-1.5 mt-3 text-white text-sm font-semibold bg-white/15 backdrop-blur-sm px-4 py-2 rounded-full border border-white/15 shadow-lg shadow-black/10">
-                        <span>{{ localized($banner, 'link_text') ?? __('messages.home.shop_now') }}</span>
-                        <i class="fas fa-arrow-left text-[10px]"></i>
-                    </a>
-                    @endif
-                </div>
-            </div>
+{{-- ============ HERO ============ --}}
+<div class="lg:container-lux lg:pt-3.5">
+    <div class="flex gap-3.5">
+        @if($sideTiles->isNotEmpty())
+        <div class="hidden lg:flex flex-col gap-3.5 w-[230px] xl:w-[250px] shrink-0">
+            @foreach($sideTiles as $tile)@include('partials.home-tile', $tile)@endforeach
         </div>
-        @endforeach
+        @endif
+
+        <section class="relative flex-1 min-w-0 h-[260px] sm:h-[340px] lg:h-[390px] bg-sand lg:rounded-sm overflow-hidden" aria-roledescription="carousel"
+                 x-data="{ i: 0, n: {{ max(1, $heroBanners->count()) }}, t: null,
+                           start() { if (this.n > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.t = setInterval(() => this.i = (this.i + 1) % this.n, {{ $sliderInterval }}) },
+                           go(k) { this.i = (k + this.n) % this.n; clearInterval(this.t); this.start() } }"
+                 x-init="start()">
+            @forelse($heroBanners as $index => $banner)
+            <div class="absolute inset-0 grid grid-cols-2 transition-opacity duration-500" :class="i === {{ $index }} ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none'" :aria-hidden="i !== {{ $index }}" @if($index > 0) x-cloak @endif>
+                <div class="flex flex-col items-start justify-center gap-2.5 lg:gap-4 p-4 sm:p-8 {{ $heroBanners->count() > 1 ? 'lg:ps-16' : 'lg:ps-10' }}">
+                    <h1 class="font-extrabold leading-tight text-[25px] sm:text-4xl xl:text-[42px] xl:leading-tight">{{ localized($banner, 'title') ?: __('messages.ui.hero_title') }}</h1>
+                    <p class="text-sm lg:text-[17px] leading-relaxed line-clamp-3">{{ localized($banner, 'description') ?: __('messages.ui.hero_text') }}</p>
+                    <a href="{{ $banner->link_url ?: $listing() }}" class="btn-primary !px-4 !py-2.5 lg:!px-7 lg:!py-3 text-sm lg:text-base">{{ localized($banner, 'link_text') ?: __('messages.ui.shop_now') }}</a>
+                </div>
+                <picture class="block h-full min-w-0">
+                    @if($banner->image_mobile)<source media="(max-width: 767px)" srcset="{{ $storefront->imageUrl($banner->image_mobile) }}">@endif
+                    <img src="{{ $storefront->imageUrl($banner->image_desktop ?: $banner->image_mobile) }}" alt="" loading="{{ $index === 0 ? 'eager' : 'lazy' }}" fetchpriority="{{ $index === 0 ? 'high' : 'auto' }}" class="w-full h-full object-cover object-top">
+                </picture>
+            </div>
+            @empty
+            <div class="absolute inset-0 flex flex-col items-start justify-center gap-4 p-6 lg:p-12">
+                <h1 class="font-extrabold leading-tight text-3xl lg:text-5xl">{{ __('messages.ui.hero_title') }}</h1>
+                <p class="text-[15px] lg:text-lg max-w-md leading-relaxed">{{ __('messages.ui.hero_text') }}</p>
+                <a href="{{ $listing() }}" class="btn-primary">{{ __('messages.ui.shop_now') }}</a>
+            </div>
+            @endforelse
+
+            @if($heroBanners->count() > 1)
+            @foreach([['start-3', 'i - 1', 'M9 5l7 7-7 7', 'Previous'], ['end-3', 'i + 1', 'M15 5l-7 7 7 7', 'Next']] as [$side, $step, $path, $label])
+            <button type="button" @click="go({{ $step }})" class="hidden lg:inline-flex absolute z-20 {{ $side }} top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 items-center justify-center hover:bg-white ltr:-scale-x-100" aria-label="{{ $label }}">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
+            </button>
+            @endforeach
+            <div class="absolute z-20 bottom-2 inset-x-0 flex justify-center">
+                @foreach($heroBanners as $index => $banner)
+                <button type="button" @click="go({{ $index }})" class="p-2" aria-label="{{ $index + 1 }} / {{ $heroBanners->count() }}"><span class="block h-1.5 rounded-full transition-all" :class="i === {{ $index }} ? 'w-6 bg-ink' : 'w-1.5 bg-ink/40'"></span></button>
+                @endforeach
+            </div>
+            @endif
+        </section>
+
+        @if($categoryTiles->isNotEmpty())
+        <div class="hidden lg:flex flex-col gap-3.5 w-[230px] xl:w-[250px] shrink-0">
+            @foreach($categoryTiles as $tile)@include('partials.home-tile', $tile)@endforeach
+        </div>
+        @endif
     </div>
-    @if($heroBanners->count() > 1)
-    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5" id="sliderDotsMobile">
-        @foreach($heroBanners as $index => $banner)
-        <span class="slider-dot {{ $index === 0 ? 'active' : '' }}" data-index="{{ $index }}"></span>
+</div>
+
+<div class="container-lux pt-2 lg:pt-6 space-y-2 lg:space-y-6 !px-2 sm:!px-5 lg:!px-6">
+
+    {{-- ============ TRUST (mobile sits right under the hero) ============ --}}
+    <ul class="panel lg:hidden grid grid-cols-2 gap-x-2 px-2 py-3 text-[13px] font-bold">
+        @foreach(array_slice($trust, 0, 2) as [$icon, $text])
+        <li class="flex items-center justify-center gap-1.5">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ $icon }}"/></svg>{{ $text }}
+        </li>
+        @endforeach
+    </ul>
+
+    {{-- ============ CATEGORIES ============ --}}
+    @if($categories->count() > 1)
+    <nav class="max-lg:bg-white max-lg:rounded-sm max-lg:py-4 flex flex-wrap justify-center gap-y-4 lg:gap-y-6" aria-label="{{ __('messages.ui.shop_by_category') }}">
+        @foreach($categories->take(16) as $cat)
+        <a href="{{ $listing(['category' => $cat['slug']]) }}" class="group basis-1/5 lg:basis-[12.5%] px-1 flex flex-col items-center gap-2 text-[13px] lg:text-[15px] text-center leading-snug">
+            <span class="block w-[60px] h-[60px] rounded-[22px] lg:w-[104px] lg:h-[104px] lg:rounded-[38px] overflow-hidden bg-ivory-200">
+                @if($cat['cover'])<img src="{{ $cat['cover'] }}" alt="" loading="lazy" class="w-full h-full object-cover object-top transition duration-300 group-hover:scale-105">@endif
+            </span>
+            {{ $catName($cat) }}
+        </a>
+        @endforeach
+    </nav>
+    @endif
+
+    {{-- ============ PANELS ============ --}}
+    @if($panels->isNotEmpty())
+    <div class="grid grid-cols-2 {{ ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3'][$panels->count()] }} gap-2 lg:gap-3.5">
+        @foreach($panels as $panel)
+        <section class="panel p-2.5 lg:p-3.5 {{ $loop->last && $panels->count() % 2 ? 'max-lg:col-span-2' : '' }}">
+            <a href="{{ $panel['url'] }}" class="flex items-center justify-between mb-2.5">
+                <h2 class="text-base lg:text-xl font-extrabold">{{ $panel['title'] }}</h2>
+                <svg class="w-[18px] h-[18px] ltr:rotate-180" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>
+            </a>
+            <div class="grid grid-cols-2 gap-1.5 lg:gap-2.5">
+                @foreach($panel['products'] as $p)
+                @php $cut = $p->sale_price && $p->sale_price < $p->price; @endphp
+                <a href="{{ route('products.show', $p->slug) }}" class="block min-w-0" aria-label="{{ localized($p, 'name') }}">
+                    <img src="{{ $storefront->imageUrl($p->primaryImage->thumbnail_path ?: $p->primaryImage->image_path) }}" alt="" loading="lazy" class="w-full h-[112px] sm:h-[200px] lg:h-[212px] object-cover rounded bg-ivory-200">
+                    <span class="block mt-1.5 font-extrabold text-[15px] lg:text-[19px] tabular-nums truncate {{ $cut ? 'text-sale' : '' }}">{{ money($p->final_price) }}</span>
+                    <span class="block text-[13px] text-muted truncate">{{ $cut ? __('messages.ui.was', ['amount' => money($p->price)]) : localized($p->category, 'name') }}</span>
+                </a>
+                @endforeach
+            </div>
+        </section>
         @endforeach
     </div>
     @endif
-</section>
 
-{{-- Desktop Hero (88vh) --}}
-<section class="hidden md:block relative overflow-hidden home-hero-desktop" style="min-height:620px; height:76vh; max-height:760px;">
-    <div class="relative h-full" id="heroSliderDesktop">
-        @foreach($heroBanners as $index => $banner)
-        <div class="absolute inset-0 hero-slide {{ $index === 0 ? ($sliderEffect === 'fade' ? 'opacity-100 z-10' : '') : ($sliderEffect === 'fade' ? 'opacity-0 z-0' : 'hidden') }} {{ $sliderEffect === 'slide' ? '' : 'transition-opacity' }} duration-{{ $sliderTransitionDuration }}" data-slide="{{ $index }}">
-            <picture>
-                @if(!empty($banner->image_mobile))
-                    <source media="(max-width: 768px)" srcset="{{ asset('storage/' . $banner->image_mobile) }}">
-                @endif
-                <img src="{{ asset('storage/' . ($banner->image_desktop ?? $banner->image_mobile)) }}"
-                     alt="{{ localized($banner, 'title') }}"
-                     loading="lazy" class="w-full h-full object-cover">
-            </picture>
-            <div class="absolute inset-0 bg-gradient-to-l from-black/75 via-black/45 to-black/10 flex items-center justify-end">
-                <div class="text-right text-white px-8 lg:px-14 max-w-2xl me-10 lg:me-20">
-                    <span class="inline-flex items-center gap-2 text-xs md:text-sm font-semibold bg-white/10 backdrop-blur-md px-4 py-2 rounded-full mb-5 tracking-wider border border-white/10">
-                        <i class="fa-solid fa-star text-[#C9A84C] text-[10px]"></i>
-                        {{ __('messages.home.new_season') }}
-                    </span>
-                    <h1 class="text-4xl lg:text-6xl font-black mb-4 leading-[0.95] tracking-tight">{{ localized($banner, 'title') }}</h1>
-                    <p class="text-base lg:text-xl mb-8 text-white/85 leading-relaxed max-w-xl">{{ localized($banner, 'description') }}</p>
-                    <div class="flex flex-wrap items-center gap-3 justify-end">
-                        @if($banner->link_url)
-                        <a href="{{ $banner->link_url }}"
-                           class="inline-flex items-center gap-3 bg-white text-gray-900 hover:bg-[#C9A84C] hover:text-white font-bold py-3.5 px-8 rounded-full transition duration-300 shadow-xl group">
-                            <span>{{ localized($banner, 'link_text') ?? __('messages.home.shop_now') }}</span>
-                            <i class="fas fa-arrow-left group-hover:translate-x-1 transition-transform duration-300 text-sm"></i>
-                        </a>
-                        @endif
-                        <a href="{{ route('products.index', ['filter' => 'new']) }}"
-                           class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/15 text-white font-semibold py-3 px-6 rounded-full border border-white/15 backdrop-blur-sm transition duration-300">
-                            <span>{{ __('messages.home.new_arrivals') }}</span>
-                            <i class="fa-solid fa-angle-left text-xs"></i>
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
+    {{-- ============ TRUST (desktop) ============ --}}
+    <ul class="panel hidden lg:flex justify-around px-5 py-4 text-[15px] font-bold">
+        @foreach($trust as [$icon, $text])
+        <li class="flex items-center gap-2.5">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ $icon }}"/></svg>{{ $text }}
+        </li>
         @endforeach
-    </div>
-</section>
-@endif
+    </ul>
 
-<section class="px-4 relative z-20 home-discovery-shell">
-    <div class="mx-auto max-w-6xl home-discovery-panel">
-        <div class="home-discovery-copy">
-            <span class="home-discovery-kicker">ابدئي من هنا</span>
-            <h2>تسوّقي أسرع حسب ما يناسب يومك</h2>
-            <p>
-                اختصري وقت التصفح الطويل وادخلي مباشرة إلى أحدث القطع، الأكثر طلبًا، أو التخفيضات السريعة مع نقاط ثقة واضحة قبل قرار الشراء.
-            </p>
-            <div class="home-discovery-cta">
-                <a href="{{ route('products.index') }}" class="home-primary-cta">تصفحي كل المنتجات</a>
-                <a href="{{ route('products.index', ['filter' => 'sale']) }}" class="home-secondary-cta">شاهدي التخفيضات</a>
-            </div>
-            <div class="home-trust-grid">
-                @foreach($trustHighlights as $highlight)
-                <div class="home-trust-item">
-                    <strong>{{ $highlight['value'] }}</strong>
-                    <span>{{ $highlight['label'] }}</span>
-                </div>
-                @endforeach
-            </div>
+    {{-- ============ FLASH SALE (only when there is one) ============ --}}
+    @if($flashSales->isNotEmpty())
+    <section class="panel p-3 lg:p-4">
+        <div class="section-header">
+            <h2 class="section-title">{{ __('messages.ui.flash_sale') }}</h2>
+            <a href="{{ $listing(['filter' => 'sale']) }}" class="section-link">{{ __('messages.ui.view_all') }}</a>
         </div>
-
-        <div class="home-quick-links-grid">
-            @foreach($quickShoppingLinks as $link)
-            <a href="{{ $link['href'] }}" class="home-quick-link-card">
-                <span class="home-quick-link-icon"><i class="{{ $link['icon'] }}"></i></span>
-                <strong>{{ $link['label'] }}</strong>
-                <span>{{ $link['subtitle'] }}</span>
-                <em>اذهبي الآن <i class="fa-solid fa-arrow-left text-[10px]"></i></em>
-            </a>
-            @endforeach
-        </div>
-
-        @if($featuredCategories->isNotEmpty())
-        <div class="home-category-peek-grid">
-            @foreach($featuredCategories->take(4) as $category)
-            <a href="{{ route('products.index', ['category' => $category->slug]) }}" class="home-category-peek-card">
-                <div class="home-category-peek-media">
-                    @if($category->image)
-                    <img src="{{ asset('storage/' . $category->image) }}" alt="{{ localized($category, 'name') }}" loading="lazy">
-                    @else
-                    <div class="home-category-peek-fallback"><i class="fa-solid fa-tag"></i></div>
+        <div class="flex lg:grid lg:grid-cols-5 gap-2.5 lg:gap-3.5 overflow-x-auto scrollbar-hide">
+            @foreach($flashSales as $sale)
+            @php $fp = $sale->product; @endphp
+            <a href="{{ route('products.show', $fp->slug) }}" class="block shrink-0 w-[42%] sm:w-[28%] lg:w-auto">
+                <span class="relative block aspect-[3/4] rounded overflow-hidden bg-ivory-200">
+                    @if($fp->primaryImage)<img src="{{ $storefront->imageUrl($fp->primaryImage->thumbnail_path ?: $fp->primaryImage->image_path) }}" alt="" loading="lazy" class="w-full h-full object-cover">@endif
+                    @if($sale->ends_at)
+                    <span class="absolute bottom-2 start-2 rounded bg-white px-2 py-1 text-xs font-bold tabular-nums" data-flash-countdown="{{ $sale->ends_at->timestamp }}">{{ __('messages.ui.ends_in') }} <span dir="ltr"><span class="cd-h">00</span>:<span class="cd-m">00</span>:<span class="cd-s">00</span></span></span>
                     @endif
-                </div>
-                <div class="home-category-peek-copy">
-                    <strong>{{ localized($category, 'name') }}</strong>
-                    <span>{{ $category->products_count }} {{ __('messages.products.title') }}</span>
-                </div>
-            </a>
-            @endforeach
-        </div>
-        @endif
-    </div>
-</section>
-
-{{-- ============================================================
-     MOBILE ONLY: FLASH SALES
-============================================================ --}}
-<section class="md:hidden px-4 mt-5">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2.5">
-            <span class="section-title-accent"></span>
-            <h2 class="text-lg font-bold" style="color:var(--text-primary);">{{ __('messages.home.flash_sale') }}</h2>
-        </div>
-        <a href="{{ route('products.index', ['filter' => 'sale']) }}" class="text-sm font-semibold" style="color:#C9A84C;">{{ __('messages.home.view_all') }} &gt;</a>
-    </div>
-    <div class="scroll-x -mx-4 px-4 pb-2">
-        <div class="flex gap-3" style="min-width: max-content;">
-            @forelse($flashSales as $flashSale)
-            @php $product = $flashSale->product; @endphp
-            <a href="{{ route('products.show', $product->slug) }}" class="block flex-shrink-0" data-pid="{{$product->id}}"
-               style="width:150px; border:1px solid var(--border-color); border-radius:12px; overflow:hidden; background:var(--white-surface);">
-                <div class="relative">
-                    @if($product->primaryImage)
-                    @php
-                        $imageUrl = $product->primaryImage->thumbnail_path ?? $product->primaryImage->image_path;
-                        // Use external URL directly if it's from SHEIN, otherwise use storage
-                        if (str_starts_with($imageUrl, 'http')) {
-                            $imageSrc = $imageUrl;
-                        } else {
-                            $imageSrc = asset('storage/' . $imageUrl);
-                        }
-                    @endphp
-                    <img src="{{ $imageSrc }}"
-                         alt="{{ localized($product, 'name') }}" loading="lazy"
-                         style="width:100%; height:110px; object-fit:cover;">
-                    @else
-                    <div style="width:100%; height:110px; background:#F5F4F0; display:flex; align-items:center; justify-content:center; color:var(--text-hint);">
-                        <i class="fas fa-image text-2xl"></i>
-                    </div>
-                    @endif
-                    <span class="absolute top-1.5 right-1.5" style="background:var(--flash-red); color:white; font-size:9px; font-weight:700; padding:1px 6px; border-radius:4px;">Flash</span>
-                </div>
-                <div class="p-2">
-                    <p class="text-xs font-semibold truncate" style="color:var(--text-primary);">{{ localized($product, 'name') }}</p>
-                    <div class="flex items-center gap-2 mt-1 font-poppins text-xs">
-                        <span class="font-bold" style="color:var(--text-primary);">EGP {{ number_format($flashSale->sale_price, 0) }}</span>
-                        @if($product->price > $flashSale->sale_price)
-                        <span class="text-price-old">EGP {{ number_format($product->price, 0) }}</span>
-                        @endif
-                    </div>
-                    <div class="flex items-center gap-0.5 mt-1.5" data-flash-countdown="{{ $flashSale->ends_at ? $flashSale->ends_at->timestamp : '' }}">
-                        <span class="countdown-box cd-h">00</span>
-                        <span class="countdown-sep">:</span>
-                        <span class="countdown-box cd-m">00</span>
-                        <span class="countdown-sep">:</span>
-                        <span class="countdown-box cd-s">00</span>
-                    </div>
-                </div>
-            </a>
-            @empty
-            <div class="flex-shrink-0" style="width:150px; height:180px; border:1px dashed var(--border-color); border-radius:12px; display:flex; align-items:center; justify-content:center; color:var(--text-hint); font-size:12px;">
-                {{ __('messages.home.coming_soon') }}
-            </div>
-            @endforelse
-        </div>
-    </div>
-</section>
-
-{{-- ============================================================
-     MOBILE ONLY: CATEGORIES (circles)
-============================================================ --}}
-@if($featuredCategories->isNotEmpty())
-<section class="md:hidden px-4 mt-6">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2.5">
-            <span class="section-title-accent"></span>
-            <h2 class="text-lg font-bold" style="color:var(--text-primary);">{{ __('messages.home.shop_by_category') }}</h2>
-        </div>
-        <a href="{{ route('products.index') }}" class="text-sm font-semibold" style="color:#C9A84C;">{{ __('messages.home.view_all') }} &gt;</a>
-    </div>
-    <div class="scroll-x -mx-4 px-4 pb-1">
-        <div class="flex gap-4" style="min-width: max-content;">
-            @foreach($featuredCategories as $category)
-            <a href="{{ route('products.index', ['category' => $category->slug]) }}" class="flex flex-col items-center gap-1.5 flex-shrink-0" style="width:70px;">
-                <div class="cat-circle">
-                    @if($category->image)
-                    <img src="{{ asset('storage/' . $category->image) }}" alt="{{ localized($category, 'name') }}" loading="lazy">
-                    @else
-                    <i class="fas fa-tag" style="color:var(--text-hint); font-size:20px;"></i>
-                    @endif
-                </div>
-                <span class="text-xs text-center leading-tight truncate w-full" style="color:var(--text-primary);">{{ localized($category, 'name') }}</span>
-            </a>
-            @endforeach
-        </div>
-    </div>
-</section>
-
-{{-- Desktop: Categories Grid --}}
-<section class="hidden md:block container mx-auto px-4 py-12 md:py-16">
-    <div class="text-center mb-10">
-        <div class="inline-flex items-center gap-2.5 mb-2">
-            <span class="section-title-accent" style="height:24px;"></span>
-            <h2 class="text-2xl md:text-3xl font-bold" style="color:var(--text-primary);">{{ __('messages.home.shop_by_category') }}</h2>
-        </div>
-        <p class="text-sm mt-1" style="color:var(--text-secondary);">{{ __('messages.home.category_desc') }}</p>
-    </div>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-        @foreach($featuredCategories as $category)
-        <a href="{{ route('products.index', ['category' => $category->slug]) }}"
-           class="group relative overflow-hidden rounded-2xl transition-all duration-500 shadow-soft hover:shadow-hover hover:-translate-y-1 block h-44 md:h-80">
-            <img src="{{ asset('storage/' . $category->image) }}"
-                 alt="{{ localized($category, 'name') }}"
-                 class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
-            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/10 transition-opacity duration-500 group-hover:opacity-90"></div>
-            
-            {{-- Products Count Badge --}}
-            <div class="absolute top-4 start-4">
-                <span class="bg-black/40 backdrop-blur-md text-white text-[10px] font-bold px-3 py-1.5 rounded-full border border-white/10 tracking-wider inline-flex items-center gap-1">
-                    <i class="fa-solid fa-tags text-[9px] text-[#C9A84C]"></i>
-                    <span>{{ $category->products_count }} {{ __('messages.products.title') }}</span>
                 </span>
-            </div>
-
-            {{-- Floating Glassmorphic Panel --}}
-            <div class="absolute bottom-0 inset-x-0 p-4">
-                <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-3.5 text-center transform translate-y-2 group-hover:translate-y-0 transition-transform duration-500 shadow-lg">
-                    <h3 class="text-white font-bold text-sm md:text-lg tracking-wide mb-1 transition-colors duration-300 group-hover:text-[#C9A84C]">
-                        {{ localized($category, 'name') }}
-                    </h3>
-                    <div class="flex items-center justify-center gap-1.5 text-white/80 group-hover:text-white transition-colors">
-                        <span class="text-[11px] font-semibold tracking-wider uppercase">{{ __('messages.home.shop_now') }}</span>
-                        <i class="fas fa-arrow-left text-[9px] transform group-hover:-translate-x-1 transition-transform duration-300"></i>
-                    </div>
-                </div>
-            </div>
-        </a>
-        @endforeach
-    </div>
-</section>
-@endif
-
-{{-- ============================================================
-     MOBILE ONLY: LOCAL BRANDS
-============================================================ --}}
-@if($localBrands->isNotEmpty())
-<section class="md:hidden px-4 mt-6">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2.5">
-            <span class="section-title-accent"></span>
-            <h2 class="text-lg font-bold" style="color:var(--text-primary);">{{ __('messages.home.local_brands') }}</h2>
+                <span dir="auto" class="block mt-2 text-sm truncate {{ $isRtl ? 'text-right' : 'text-left' }}">{{ localized($fp, 'name') }}</span>
+                <span class="flex items-baseline gap-2"><span class="text-sale font-extrabold text-lg tabular-nums">{{ money($sale->sale_price) }}</span>@if($fp->price > $sale->sale_price)<s class="text-price-old text-[13px]">{{ money($fp->price) }}</s>@endif</span>
+            </a>
+            @endforeach
         </div>
-        @if($localBrands->count() > 1)
-        <a href="{{ route('products.index') }}" class="text-sm font-semibold" style="color:#C9A84C;">{{ __('messages.home.view_all') }} &gt;</a>
+    </section>
+    @endif
+
+    {{-- ============ FEED ============ --}}
+    @if($feed->isNotEmpty())
+    <section x-data="homeFeed(@js($tabs->values()), {{ $feed->hasMorePages() ? 'true' : 'false' }})" class="pt-1">
+        @if($categories->count() > 1)
+        <div class="flex lg:justify-center gap-6 lg:gap-8 overflow-x-auto scrollbar-hide px-1 mb-2 lg:mb-4 text-base lg:text-lg" role="tablist">
+            @foreach($tabs as $k => $tab)
+            <button type="button" role="tab" @click="open({{ $k }})" :aria-selected="tab === {{ $k }}" :class="tab === {{ $k }} ? 'font-extrabold border-ink' : 'border-transparent hover:border-line-strong'"
+                    class="shrink-0 min-h-[44px] border-b-[3px] whitespace-nowrap">{{ $tab['label'] }}</button>
+            @endforeach
+        </div>
         @endif
-    </div>
-    <div class="scroll-x -mx-4 px-4 pb-2">
-        <div class="flex gap-3" style="min-width: max-content;">
-            @foreach($localBrands as $lb)
-            @php $lbLink = route('products.index', ['brand' => $lb->slug]); @endphp
-            <a href="{{ $lbLink }}" class="block flex-shrink-0 relative overflow-hidden" style="width:260px; background:#1A1A1A; border-radius:16px; min-height:100px; {{ $lb->banner_image ? 'background-image:url(' . asset('storage/' . $lb->banner_image) . '); background-size:cover; background-position:center;' : '' }}">
-                <div class="relative z-10 p-4 flex items-center justify-between" style="background: linear-gradient(to left, rgba(26,26,26,0.3), rgba(26,26,26,0.85)); min-height:100px;">
-                    <div>
-                        <h3 class="text-white font-bold" style="font-size:16px;">{{ localized($lb, 'name') }}</h3>
-                        <p class="text-white/60 text-sm mt-0.5">{{ localized($lb, 'description') ?? localized($lb, 'name') ?? '' }}</p>
-                    </div>
-                    <div style="width:52px; height:52px; border-radius:50%; background:rgba(201,168,76,0.15); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                        @if($lb->logo)
-                        <img src="{{ asset('storage/' . $lb->logo) }}" alt="" style="width:32px; height:32px; object-fit:contain; filter:brightness(0) invert() sepia() saturate(3) hue-rotate(5deg);">
-                        @else
-                        <span style="color:#C9A84C; font-weight:bold; font-size:14px;">{{ mb_substr(localized($lb, 'name'), 0, 2) }}</span>
-                        @endif
-                    </div>
-                </div>
-            </a>
+        <div x-ref="grid" class="market-grid sm:grid-cols-3 lg:grid-cols-5 transition-opacity" :class="loading && 'opacity-50'" aria-live="polite">
+            @foreach($feed as $product)
+                @include('partials.product-card', ['product' => $product, 'wishlistProductIds' => $wishlistProductIds])
             @endforeach
         </div>
-    </div>
-</section>
-@endif
-
-{{-- ============================================================
-     NEW ARRIVALS
-============================================================ --}}
-@if($newArrivals->isNotEmpty())
-<section class="px-4 mt-6" x-data="productCarousel()">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2.5">
-            <span class="section-title-accent"></span>
-            <h2 class="text-lg font-bold" style="color:var(--text-primary);">{{ __('messages.home.new_arrivals') }}</h2>
+        <p x-show="failed" x-cloak class="mt-6 text-center text-sale font-bold">{{ __('messages.ui.feed_error') }}</p>
+        <div class="mt-6 text-center" x-show="more" @if(!$feed->hasMorePages()) x-cloak @endif>
+            <button type="button" @click="next()" :disabled="loading" class="btn-outline min-w-[200px]">{{ __('messages.ui.see_more') }}</button>
         </div>
-        <div class="flex items-center gap-2">
-            <button @click="next()" class="carousel-arrow-btn" aria-label="التالي"><i class="fas fa-chevron-right text-xs"></i></button>
-            <button @click="prev()" class="carousel-arrow-btn" aria-label="السابق"><i class="fas fa-chevron-left text-xs"></i></button>
-            <a href="{{ route('products.index', ['filter' => 'new']) }}" class="text-sm font-semibold" style="color:#C9A84C;">{{ __('messages.home.view_all') }} &gt;</a>
-        </div>
-    </div>
-    <div class="scroll-x -mx-4 px-4 pb-2" x-ref="track" style="scroll-snap-type:x mandatory;">
-        <div class="flex gap-2 md:gap-3">
-        @foreach($newArrivals as $product)
-        <div class="product-card flex-shrink-0" data-pid="{{$product->id}}" style="width:46vw;max-width:200px;min-width:140px;scroll-snap-align:start;">
-            <a href="{{ route('products.show', $product->slug) }}" class="block relative overflow-hidden">
-                @if($product->primaryImage)
-                @php
-                    $imageUrl = $product->primaryImage->thumbnail_path ?? $product->primaryImage->image_path;
-                    if (str_starts_with($imageUrl, 'http')) {
-                        $imageSrc = $imageUrl;
-                    } else {
-                        $imageSrc = asset('storage/' . $imageUrl);
-                    }
-                @endphp
-                <img src="{{ $imageSrc }}"
-                     alt="{{ localized($product, 'name') }}" loading="lazy" class="card-img">
-                @else
-                <div class="card-img flex items-center justify-center" style="background:#E8E6E2;">
-                    <i class="fas fa-image text-2xl" style="color:var(--text-hint);"></i>
-                </div>
-                @endif
-                @if($product->discount_percentage)
-                <span class="discount-badge">-{{ $product->discount_percentage }}%</span>
-                @endif
-            </a>
-            <button type="button" class="wishlist-btn" aria-label="{{ __('messages.product.add_to_wishlist') }}">
-                <i class="far fa-heart"></i>
-            </button>
-            <div class="p-2">
-                <p class="product-name">{{ localized($product, 'name') }}</p>
-                <div class="flex items-center gap-1 mt-0.5">
-                    <div class="rating-stars">
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 1 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 2 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 3 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 4 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 5 ? '' : ' empty' }}"></i>
-                    </div>
-                    <span class="rating-count">({{ $product->reviews_count ?? $product->rating_count ?? 0 }})</span>
-                </div>
-                <div class="flex items-center justify-between mt-1">
-                    <div>
-                        <div class="flex items-center">
-                            <span class="product-price">EGP {{ number_format($product->price, 0) }}</span>
-                            @if($product->compare_price)
-                            <span class="product-price-old">EGP {{ number_format($product->compare_price, 0) }}</span>
-                            @endif
-                        </div>
-                        @php
-                            $hColors = []; $hSizes = [];
-                            if ($product->relationLoaded('variants') && $product->variants->count()) {
-                                $hAttrs = \Illuminate\Support\Facades\Cache::remember('home_card_attrs', 3600, function() {
-                                    return \App\Models\Attribute::with(['values' => fn($q) => $q->orderBy('order')])
-                                        ->where('is_visible', true)->get()->keyBy('id');
-                                });
-                                foreach ($product->variants as $v) {
-                                    $vAttrs = $v->attributes ?? [];
-                                    foreach ($vAttrs as $aid => $vid) {
-                                        if (!isset($hAttrs[$aid])) continue;
-                                        $attr = $hAttrs[$aid];
-                                        $val = $attr->values->firstWhere('id', $vid);
-                                        if (!$val) continue;
-                                        if ($attr->type === 'color' && $val->color_code) {
-                                            $k = 'c_' . $vid;
-                                            if (!isset($hColors[$k])) $hColors[$k] = $val->color_code;
-                                        } else {
-                                            $k = 's_' . $aid . '_' . $vid;
-                                            if (!isset($hSizes[$k])) $hSizes[$k] = $val->value_ar;
-                                        }
-                                    }
-                                }
-                            }
-                        @endphp
-                        @if(!empty($hColors) || !empty($hSizes))
-                        <div class="flex items-center gap-1 mt-1 overflow-hidden" style="max-height:16px;">
-                            @foreach(array_slice($hColors, 0, 4) as $code)
-                            <span class="w-2.5 h-2.5 rounded-full border border-gray-300 inline-block flex-shrink-0" style="background:{{ $code }}"></span>
-                            @endforeach
-                            @if(!empty($hColors) && !empty($hSizes))
-                            <span class="text-[9px] text-gray-300 mx-0.5">|</span>
-                            @endif
-                            @foreach(array_slice($hSizes, 0, 3) as $label)
-                            <span class="text-[9px] font-semibold text-gray-500 uppercase flex-shrink-0">{{ $label }}</span>
-                            @endforeach
-                            @if(count($hColors) > 4 || count($hSizes) > 3)
-                            <span class="text-[9px] text-gray-400 flex-shrink-0">+{{ (count($hColors)-4)+(count($hSizes)-3) }}</span>
-                            @endif
-                        </div>
-                        @endif
-                    </div>
-                    <button class="cart-btn">
-                        <i class="fas fa-shopping-bag"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-        @endforeach
-        </div>
-    </div>
-</section>
-@endif
-
-{{-- ============================================================
-     PROMO BANNERS
-============================================================ --}}
-@if($localBrands->isNotEmpty())
-<section class="px-4 mt-6">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        @foreach($localBrands as $brand)
-        <a href="{{ route('products.index', ['brand' => $brand->slug]) }}"
-           class="relative block overflow-hidden rounded-xl md:rounded-2xl" style="height:140px; {{ $brand->banner_image ? 'background:url(' . asset('storage/' . $brand->banner_image) . ') center/cover' : 'background:#1A1A1A' }};">
-            @if($brand->banner_image)
-            <img src="{{ asset('storage/' . $brand->banner_image) }}"
-                 alt="{{ localized($brand, 'name') }}" loading="lazy"
-                 class="w-full h-full object-cover md:h-64">
-            @endif
-            <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4">
-                <div class="text-white">
-                    <h3 class="font-bold text-base md:text-lg">{{ localized($brand, 'name') }}</h3>
-                    @if(!empty(localized($brand, 'description')))
-                    <p class="text-xs md:text-sm text-white/80">{{ localized($brand, 'description') }}</p>
-                    @endif
-                </div>
-            </div>
-        </a>
-        @endforeach
-    </div>
-</section>
-@endif
-
-{{-- ============================================================
-     BEST SELLERS
-============================================================ --}}
-@if($bestsellers->isNotEmpty())
-<section class="px-4 mt-6" x-data="productCarousel()">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2.5">
-            <span class="section-title-accent"></span>
-            <h2 class="text-lg font-bold" style="color:var(--text-primary);">{{ __('messages.home.bestsellers') }}</h2>
-        </div>
-        <div class="flex items-center gap-2">
-            <button @click="next()" class="carousel-arrow-btn" aria-label="التالي"><i class="fas fa-chevron-right text-xs"></i></button>
-            <button @click="prev()" class="carousel-arrow-btn" aria-label="السابق"><i class="fas fa-chevron-left text-xs"></i></button>
-            <a href="{{ route('products.index', ['sort' => 'random']) }}" class="text-sm font-semibold" style="color:#C9A84C;">{{ __('messages.home.view_all') }} &gt;</a>
-        </div>
-    </div>
-    <div class="scroll-x -mx-4 px-4 pb-2" x-ref="track" style="scroll-snap-type:x mandatory;">
-        <div class="flex gap-2 md:gap-3">
-        @foreach($bestsellers as $product)
-        <div class="product-card flex-shrink-0" style="width:46vw;max-width:200px;min-width:140px;scroll-snap-align:start;">
-            <a href="{{ route('products.show', $product->slug) }}" class="block relative overflow-hidden">
-                @if($product->primaryImage)
-                @php
-                    $imageUrl = $product->primaryImage->thumbnail_path ?? $product->primaryImage->image_path;
-                    if (str_starts_with($imageUrl, 'http')) {
-                        $imageSrc = $imageUrl;
-                    } else {
-                        $imageSrc = asset('storage/' . $imageUrl);
-                    }
-                @endphp
-                <img src="{{ $imageSrc }}"
-                     alt="{{ localized($product, 'name') }}" loading="lazy" class="card-img">
-                @else
-                <div class="card-img flex items-center justify-center" style="background:#E8E6E2;">
-                    <i class="fas fa-image text-2xl" style="color:var(--text-hint);"></i>
-                </div>
-                @endif
-                @if($product->discount_percentage)
-                <span class="discount-badge">-{{ $product->discount_percentage }}%</span>
-                @endif
-            </a>
-            <button type="button" class="wishlist-btn" aria-label="{{ __('messages.product.add_to_wishlist') }}">
-                <i class="far fa-heart"></i>
-            </button>
-            <div class="p-2">
-                <p class="product-name">{{ localized($product, 'name') }}</p>
-                <div class="flex items-center gap-1 mt-0.5">
-                    <div class="rating-stars">
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 1 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 2 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 3 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 4 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 5 ? '' : ' empty' }}"></i>
-                    </div>
-                    <span class="rating-count">({{ $product->reviews_count ?? $product->rating_count ?? 0 }})</span>
-                </div>
-                <div class="flex items-center justify-between mt-1">
-                    <div>
-                        <div class="flex items-center">
-                            <span class="product-price">EGP {{ number_format($product->price, 0) }}</span>
-                            @if($product->compare_price)
-                            <span class="product-price-old">EGP {{ number_format($product->compare_price, 0) }}</span>
-                            @endif
-                        </div>
-                        @php
-                            $hColors = []; $hSizes = [];
-                            if ($product->relationLoaded('variants') && $product->variants->count()) {
-                                $hAttrs = \Illuminate\Support\Facades\Cache::remember('home_card_attrs', 3600, function() {
-                                    return \App\Models\Attribute::with(['values' => fn($q) => $q->orderBy('order')])
-                                        ->where('is_visible', true)->get()->keyBy('id');
-                                });
-                                foreach ($product->variants as $v) {
-                                    $vAttrs = $v->attributes ?? [];
-                                    foreach ($vAttrs as $aid => $vid) {
-                                        if (!isset($hAttrs[$aid])) continue;
-                                        $attr = $hAttrs[$aid];
-                                        $val = $attr->values->firstWhere('id', $vid);
-                                        if (!$val) continue;
-                                        if ($attr->type === 'color' && $val->color_code) {
-                                            $k = 'c_' . $vid;
-                                            if (!isset($hColors[$k])) $hColors[$k] = $val->color_code;
-                                        } else {
-                                            $k = 's_' . $aid . '_' . $vid;
-                                            if (!isset($hSizes[$k])) $hSizes[$k] = $val->value_ar;
-                                        }
-                                    }
-                                }
-                            }
-                        @endphp
-                        @if(!empty($hColors) || !empty($hSizes))
-                        <div class="flex items-center gap-1 mt-1 overflow-hidden" style="max-height:16px;">
-                            @foreach(array_slice($hColors, 0, 4) as $code)
-                            <span class="w-2.5 h-2.5 rounded-full border border-gray-300 inline-block flex-shrink-0" style="background:{{ $code }}"></span>
-                            @endforeach
-                            @if(!empty($hColors) && !empty($hSizes))
-                            <span class="text-[9px] text-gray-300 mx-0.5">|</span>
-                            @endif
-                            @foreach(array_slice($hSizes, 0, 3) as $label)
-                            <span class="text-[9px] font-semibold text-gray-500 uppercase flex-shrink-0">{{ $label }}</span>
-                            @endforeach
-                            @if(count($hColors) > 4 || count($hSizes) > 3)
-                            <span class="text-[9px] text-gray-400 flex-shrink-0">+{{ (count($hColors)-4)+(count($hSizes)-3) }}</span>
-                            @endif
-                        </div>
-                        @endif
-                    </div>
-                    <button class="cart-btn">
-                        <i class="fas fa-shopping-bag"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-        @endforeach
-        </div>
-    </div>
-</section>
-@endif
-
-{{-- ============================================================
-     FEATURED PRODUCTS
-============================================================ --}}
-@if(isset($featured) && $featured->isNotEmpty())
-<section class="px-4 mt-6" x-data="productCarousel()">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2.5">
-            <span class="section-title-accent"></span>
-            <h2 class="text-lg font-bold" style="color:var(--text-primary);">{{ __('messages.home.featured_products') }}</h2>
-        </div>
-        <div class="flex items-center gap-2">
-            <button @click="next()" class="carousel-arrow-btn" aria-label="التالي"><i class="fas fa-chevron-right text-xs"></i></button>
-            <button @click="prev()" class="carousel-arrow-btn" aria-label="السابق"><i class="fas fa-chevron-left text-xs"></i></button>
-            <a href="{{ route('products.index') }}" class="text-sm font-semibold" style="color:#C9A84C;">{{ __('messages.home.view_all') }} &gt;</a>
-        </div>
-    </div>
-    <div class="scroll-x -mx-4 px-4 pb-2" x-ref="track" style="scroll-snap-type:x mandatory;">
-        <div class="flex gap-2 md:gap-3">
-        @foreach($featured as $product)
-        <div class="product-card flex-shrink-0" style="width:46vw;max-width:200px;min-width:140px;scroll-snap-align:start;">
-            <a href="{{ route('products.show', $product->slug) }}" class="block relative overflow-hidden">
-                @if($product->primaryImage)
-                @php
-                    $imageUrl = $product->primaryImage->thumbnail_path ?? $product->primaryImage->image_path;
-                    if (str_starts_with($imageUrl, 'http')) {
-                        $imageSrc = $imageUrl;
-                    } else {
-                        $imageSrc = asset('storage/' . $imageUrl);
-                    }
-                @endphp
-                <img src="{{ $imageSrc }}"
-                     alt="{{ localized($product, 'name') }}" loading="lazy" class="card-img">
-                @else
-                <div class="card-img flex items-center justify-center" style="background:#E8E6E2;">
-                    <i class="fas fa-image text-2xl" style="color:var(--text-hint);"></i>
-                </div>
-                @endif
-                @if($product->discount_percentage)
-                <span class="discount-badge">-{{ $product->discount_percentage }}%</span>
-                @endif
-            </a>
-            <button type="button" class="wishlist-btn" aria-label="{{ __('messages.product.add_to_wishlist') }}">
-                <i class="far fa-heart"></i>
-            </button>
-            <div class="p-2">
-                <p class="product-name">{{ localized($product, 'name') }}</p>
-                <div class="flex items-center gap-1 mt-0.5">
-                    <div class="rating-stars">
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 1 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 2 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 3 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 4 ? '' : ' empty' }}"></i>
-                        <i class="fas fa-star{{ ($product->rating_avg ?? 4) >= 5 ? '' : ' empty' }}"></i>
-                    </div>
-                    <span class="rating-count">({{ $product->reviews_count ?? $product->rating_count ?? 0 }})</span>
-                </div>
-                <div class="flex items-center justify-between mt-1">
-                    <div>
-                        <span class="product-price">EGP {{ number_format($product->price, 0) }}</span>
-                        @if($product->compare_price)
-                        <span class="product-price-old">EGP {{ number_format($product->compare_price, 0) }}</span>
-                        @endif
-                    </div>
-                    <button class="cart-btn">
-                        <i class="fas fa-shopping-bag"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-        @endforeach
-        </div>
-    </div>
-</section>
-@endif
-
-{{-- ============================================================
-     FEATURES STRIP
-============================================================ --}}
-<section class="mt-8" style="background:#1A1A1A;">
-    <div class="px-4 py-6 md:py-10">
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-            @php
-                $features = [
-                    ['icon' => 'fas fa-truck-fast', 'title' => __('messages.home.free_shipping'), 'desc' => __('messages.home.free_shipping_desc')],
-                    ['icon' => 'fas fa-rotate-left', 'title' => __('messages.home.special_offers'), 'desc' => __('messages.product.easy_returns')],
-                    ['icon' => 'fas fa-shield-halved', 'title' => __('messages.home.secure_payment'), 'desc' => __('messages.home.secure_payment_desc')],
-                    ['icon' => 'fas fa-headset', 'title' => __('messages.home.support'), 'desc' => __('messages.home.support_desc')],
-                ];
-            @endphp
-            @foreach($features as $feat)
-            <div class="feature-item flex flex-col items-center gap-1.5 md:gap-3">
-                <div class="feature-icon-wrap">
-                    <i class="{{ $feat['icon'] }}"></i>
-                </div>
-                <h3 class="text-white text-sm md:text-base font-bold">{{ $feat['title'] }}</h3>
-                <p class="text-white/50 text-xs md:text-sm">{{ $feat['desc'] }}</p>
-            </div>
-            @endforeach
-        </div>
-    </div>
-</section>
-
-{{-- Back to Top Button --}}
-<button id="homeBackToTop" class="home-back-to-top" aria-label="العودة للأعلى">
-    <i class="fa-solid fa-arrow-up"></i>
-</button>
-
+    </section>
+    @endif
+</div>
 @endsection
 
-
-@push('styles')
-<style>
-.home-hero-mobile {
-    border-bottom-left-radius: 24px;
-    border-bottom-right-radius: 24px;
-}
-
-.home-discovery-shell {
-    margin-top: -1.4rem;
-    margin-bottom: 1rem;
-}
-
-.home-discovery-panel {
-    background:
-        radial-gradient(circle at top left, rgba(201, 168, 76, 0.16), transparent 32%),
-        linear-gradient(135deg, #fffefb 0%, #f8f4e8 100%);
-    border: 1px solid rgba(201, 168, 76, 0.18);
-    border-radius: 28px;
-    padding: 1.25rem;
-    box-shadow: 0 20px 70px -35px rgba(26, 26, 26, 0.35);
-    display: grid;
-    gap: 1rem;
-}
-
-.home-discovery-copy h2 {
-    font-size: 1.6rem;
-    font-weight: 900;
-    color: var(--text-primary);
-    line-height: 1.15;
-    margin: 0.4rem 0 0.6rem;
-}
-
-.home-discovery-copy p {
-    color: var(--text-secondary);
-    font-size: 0.95rem;
-    line-height: 1.8;
-    margin: 0;
-}
-
-.home-discovery-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.45rem 0.8rem;
-    border-radius: 999px;
-    background: rgba(201, 168, 76, 0.12);
-    color: var(--gold-hover);
-    font-size: 0.76rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-}
-
-.home-discovery-cta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-top: 1rem;
-}
-
-.home-primary-cta,
-.home-secondary-cta {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 46px;
-    padding: 0.8rem 1.25rem;
-    border-radius: 999px;
-    font-weight: 800;
-    transition: all 0.2s ease;
-}
-
-.home-primary-cta {
-    background: var(--black-primary);
-    color: #fff;
-}
-
-.home-primary-cta:hover {
-    background: #000;
-}
-
-.home-secondary-cta {
-    background: #fff;
-    color: var(--text-primary);
-    border: 1px solid rgba(26, 26, 26, 0.08);
-}
-
-.home-secondary-cta:hover {
-    border-color: rgba(201, 168, 76, 0.45);
-    color: var(--gold-hover);
-}
-
-.home-trust-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-    margin-top: 1rem;
-}
-
-.home-trust-item {
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid rgba(201, 168, 76, 0.12);
-    border-radius: 18px;
-    padding: 0.85rem 0.75rem;
-    text-align: center;
-}
-
-.home-trust-item strong,
-.home-quick-link-card strong,
-.home-category-peek-copy strong {
-    display: block;
-}
-
-.home-trust-item strong {
-    font-family: 'Poppins', sans-serif;
-    font-size: 1rem;
-    color: var(--text-primary);
-}
-
-.home-trust-item span {
-    display: block;
-    margin-top: 0.2rem;
-    color: var(--text-secondary);
-    font-size: 0.75rem;
-    line-height: 1.5;
-}
-
-.home-quick-links-grid,
-.home-category-peek-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.8rem;
-}
-
-.home-quick-link-card,
-.home-category-peek-card {
-    display: block;
-    background: #fff;
-    border-radius: 20px;
-    border: 1px solid rgba(26, 26, 26, 0.06);
-    padding: 1rem;
-    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-}
-
-.home-quick-link-card:hover,
-.home-category-peek-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 18px 40px -28px rgba(26, 26, 26, 0.32);
-    border-color: rgba(201, 168, 76, 0.24);
-}
-
-.home-quick-link-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, rgba(201, 168, 76, 0.2), rgba(201, 168, 76, 0.06));
-    color: var(--gold-hover);
-    margin-bottom: 0.9rem;
-}
-
-.home-quick-link-card strong,
-.home-category-peek-copy strong {
-    color: var(--text-primary);
-    font-size: 0.95rem;
-    font-weight: 800;
-}
-
-.home-quick-link-card span,
-.home-category-peek-copy span {
-    display: block;
-    color: var(--text-secondary);
-    font-size: 0.78rem;
-    line-height: 1.6;
-    margin-top: 0.35rem;
-}
-
-.home-quick-link-card em {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--gold-hover);
-    font-style: normal;
-    font-size: 0.74rem;
-    font-weight: 800;
-    margin-top: 0.8rem;
-}
-
-.home-category-peek-card {
-    padding: 0.7rem;
-}
-
-.home-category-peek-media {
-    height: 108px;
-    border-radius: 14px;
-    overflow: hidden;
-    background: #f5f1e6;
-    margin-bottom: 0.75rem;
-}
-
-.home-category-peek-media img,
-.home-category-peek-fallback {
-    width: 100%;
-    height: 100%;
-}
-
-.home-category-peek-media img {
-    object-fit: cover;
-}
-
-.home-category-peek-fallback {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--gold-hover);
-    font-size: 1.25rem;
-}
-
-/* Section Title Accent */
-.section-title-accent {
-    display: inline-block;
-    width: 4px;
-    height: 20px;
-    border-radius: 2px;
-    background: linear-gradient(180deg, var(--gold) 0%, var(--gold-hover) 100%);
-    flex-shrink: 0;
-}
-
-/* Desktop section spacing */
-@media (min-width: 768px) {
-    .home-discovery-shell {
-        margin-top: -4.5rem;
-        margin-bottom: 2rem;
-    }
-
-    .home-discovery-panel {
-        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-        padding: 1.8rem;
-        gap: 1.25rem;
-        align-items: start;
-    }
-
-    .home-discovery-copy {
-        padding: 0.4rem 0.5rem 0.4rem 0;
-    }
-
-    .home-discovery-copy h2 {
-        font-size: 2.35rem;
-        max-width: 18ch;
-    }
-
-    .home-category-peek-grid {
-        grid-column: 1 / -1;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
-    .home-category-peek-media {
-        height: 126px;
-    }
-
-    section.px-4.mt-6 { margin-top: 2.5rem; }
-}
-
-@media (max-width: 767px) {
-    .home-trust-item {
-        padding-inline: 0.45rem;
-    }
-
-    .home-trust-item strong {
-        font-size: 0.88rem;
-    }
-
-    .home-trust-item span {
-        font-size: 0.68rem;
-    }
-
-    .home-quick-links-grid,
-    .home-category-peek-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* Carousel Arrow Button */
-.carousel-arrow-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    border: 1.5px solid #d1d5db;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #6b7280;
-    background: white;
-    cursor: pointer;
-    transition: border-color .15s, color .15s, background .15s;
-    flex-shrink: 0;
-}
-.carousel-arrow-btn:hover {
-    border-color: var(--gold);
-    color: var(--gold-hover);
-    background: var(--gold-light);
-}
-
-/* Product Card Hover (desktop) */
-@media (min-width: 768px) {
-    .product-card {
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-    .product-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 40px -8px rgba(0,0,0,0.12);
-    }
-    .product-card .card-img {
-        transition: transform 0.5s ease;
-    }
-    .product-card:hover .card-img {
-        transform: scale(1.06);
-    }
-}
-
-/* Features Strip */
-.feature-item {
-    padding: 1rem 0.5rem;
-    border-radius: 16px;
-    transition: background 0.3s ease, transform 0.3s ease;
-}
-@media (min-width: 768px) {
-    .feature-item:hover {
-        background: rgba(201,168,76,0.06);
-        transform: translateY(-2px);
-    }
-}
-.feature-icon-wrap {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    background: rgba(201,168,76,0.12);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.3s ease, transform 0.3s ease;
-}
-@media (min-width: 768px) {
-    .feature-item:hover .feature-icon-wrap {
-        background: rgba(201,168,76,0.2);
-        transform: scale(1.1);
-    }
-}
-.feature-icon-wrap i {
-    color: var(--gold);
-    font-size: 18px;
-}
-@media (min-width: 768px) {
-    .feature-icon-wrap i { font-size: 20px; }
-}
-
-/* Back to Top */
-.home-back-to-top {
-    position: fixed;
-    bottom: 5rem;
-    inset-inline-end: 1.5rem;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, var(--gold) 0%, var(--gold-hover) 100%);
-    color: #fff;
-    border: none;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1rem;
-    box-shadow: 0 4px 20px rgba(201,168,76,0.35);
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(10px);
-    transition: all 0.3s ease;
-    z-index: 40;
-}
-.home-back-to-top.visible {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-}
-.home-back-to-top:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 24px rgba(201,168,76,0.45);
-}
-</style>
-@endpush
-
 @push('scripts')
-{{-- Product Carousel --}}
 <script>
-function productCarousel() {
+// Home feed: every tab is a listing URL, so the cards come from the listing page itself.
+function homeFeed(tabs, more) {
     return {
-        track: null,
-        scrollStep: 210,
-        init() {
-            this.track = this.$refs.track;
-        },
-        prev() {
-            if (!this.track) return;
-            // RTL: positive left scrolls toward start (right side)
-            this.track.scrollBy({ left: this.scrollStep, behavior: 'smooth' });
-        },
-        next() {
-            if (!this.track) return;
-            // RTL: negative left scrolls toward end (left side)
-            this.track.scrollBy({ left: -this.scrollStep, behavior: 'smooth' });
+        tab: 0, page: 1, more: more, loading: false, failed: false, request: 0,
+        open(k) { if (k === this.tab && !this.failed) return; this.tab = k; this.page = 0; this.load(true); },
+        next() { this.load(false); },
+        load(replace) {
+            var self = this, id = ++this.request, url = new URL(tabs[this.tab].url);
+            url.searchParams.set('page', this.page + 1);
+            this.loading = true; this.failed = false;
+            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+                .then(function (html) {
+                    if (id !== self.request) return;
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    var cards = doc.querySelectorAll('#products-grid > *');
+                    if (replace) self.$refs.grid.replaceChildren();
+                    cards.forEach(function (card) { self.$refs.grid.appendChild(card); });
+                    self.page++;
+                    self.more = !!doc.getElementById('load-more-btn');
+                })
+                .catch(function () { if (id === self.request) self.failed = true; })
+                .finally(function () { if (id === self.request) self.loading = false; });
         }
     };
 }
-</script>
-{{-- Hero Slider --}}
-<script>
-(function() {
-    var CONFIG = {
-        interval: {{ $sliderInterval }},
-        desktopInterval: {{ $sliderDesktopInterval }},
-        effect: '{{ $sliderEffect }}',
-        duration: {{ $sliderTransitionDuration }}
-    };
-
-    function initSlider(containerId, dotsId) {
-        var container = document.getElementById(containerId);
-        if (!container) return;
-        var slides = container.querySelectorAll('.hero-slide');
-        var dots = dotsId ? document.getElementById(dotsId) : null;
-        if (slides.length < 2) return;
-        var current = 0;
-        var isSliding = false;
-
-        function goTo(index) {
-            if (isSliding) return;
-            isSliding = true;
-
-            slides.forEach(function(s, i) {
-                if (CONFIG.effect === 'slide') {
-                    s.style.transition = 'transform ' + CONFIG.duration + 'ms ease-in-out';
-                    s.style.transform = i === index ? 'translateX(0)' : (i < index ? 'translateX(-100%)' : 'translateX(100%)');
-                } else {
-                    s.classList.toggle('opacity-100', i === index);
-                    s.classList.toggle('z-10', i === index);
-                    s.classList.toggle('opacity-0', i !== index);
-                    s.classList.toggle('z-0', i !== index);
-                }
-            });
-
-            if (dots) {
-                var dotEls = dots.querySelectorAll('.slider-dot');
-                dotEls.forEach(function(d, i) { d.classList.toggle('active', i === index); });
-            }
-            current = index;
-            setTimeout(function() { isSliding = false; }, CONFIG.duration + 50);
-        }
-
-        setInterval(function() { goTo((current + 1) % slides.length); }, CONFIG.interval);
-
-        if (dots) {
-            dots.querySelectorAll('.slider-dot').forEach(function(dot) {
-                dot.addEventListener('click', function() { goTo(parseInt(this.dataset.index)); });
-            });
-        }
-    }
-    initSlider('heroSliderMobile', 'sliderDotsMobile');
-
-    var desktopContainer = document.getElementById('heroSliderDesktop');
-    if (desktopContainer) {
-        var slides = desktopContainer.querySelectorAll('.hero-slide');
-        if (slides.length > 1) {
-            var current = 0;
-            var isSliding = false;
-            function goToDesktop(index) {
-                if (isSliding) return;
-                isSliding = true;
-                slides.forEach(function(s, i) {
-                    if (CONFIG.effect === 'fade') {
-                        s.classList.toggle('opacity-100', i === index);
-                        s.classList.toggle('z-10', i === index);
-                        s.classList.toggle('opacity-0', i !== index);
-                        s.classList.toggle('z-0', i !== index);
-                    } else {
-                        s.classList.add('hidden');
-                    }
-                });
-                if (CONFIG.effect !== 'fade') {
-                    slides[index].classList.remove('hidden');
-                }
-                current = index;
-                setTimeout(function() { isSliding = false; }, CONFIG.duration + 50);
-            }
-            setInterval(function() { goToDesktop((current + 1) % slides.length); }, CONFIG.desktopInterval);
-        }
-    }
-})();
-</script>
-
-{{-- Flash Sales Countdown --}}
-<script>
-(function() {
-    function pad(n) { return n < 10 ? '0' + n : '' + n; }
-
-    function updateAll() {
-        var now = new Date().getTime();
-        document.querySelectorAll('[data-flash-countdown]').forEach(function(el) {
-            var ts = parseInt(el.dataset.flashCountdown);
-            if (!ts) return;
-            var diff = Math.max(0, Math.floor((ts * 1000 - now) / 1000));
+(function () {
+    var els = document.querySelectorAll('[data-flash-countdown]');
+    if (!els.length) return;
+    var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+    var tick = function () {
+        els.forEach(function (el) {
+            var diff = Math.max(0, Math.floor(parseInt(el.dataset.flashCountdown, 10) - Date.now() / 1000));
             el.querySelector('.cd-h').textContent = pad(Math.floor(diff / 3600));
             el.querySelector('.cd-m').textContent = pad(Math.floor((diff % 3600) / 60));
             el.querySelector('.cd-s').textContent = pad(diff % 60);
         });
-    }
-    updateAll();
-    setInterval(updateAll, 1000);
+    };
+    tick();
+    setInterval(tick, 1000);
 })();
 </script>
-
-{{-- Wishlist & Cart AJAX handlers --}}
-<script>
-function wlToast(msg) {
-    var t = document.getElementById('wishlist-toast') || document.getElementById('wl-toast');
-    if (t) {
-        t.textContent = msg;
-        t.classList.remove('opacity-0', 'translate-y-4');
-        clearTimeout(window.__wlT);
-        window.__wlT = setTimeout(function(){ t.classList.add('opacity-0','translate-y-4'); }, 2200);
-    }
-}
-document.addEventListener('click', function(e) {
-    // Wishlist toggle
-    var wBtn = e.target.closest('.wishlist-btn');
-    if (wBtn) {
-        e.preventDefault();
-        e.stopPropagation();
-        var card = wBtn.closest('[data-pid]');
-        if (!card) return;
-        var pid = card.dataset.pid;
-        if (!pid) return;
-        fetch('/wishlist/toggle', {
-            method: 'POST',
-            headers: {'Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]')?.content,'X-Requested-With':'XMLHttpRequest'},
-            body: JSON.stringify({product_id: pid})
-        }).then(function(r){return r.json()}).then(function(d){
-            wBtn.classList.toggle('liked', d.action === 'added');
-            document.dispatchEvent(new CustomEvent('wishlist-updated'));
-        }).catch(function(){
-            wlToast('حدث خطأ، حاولي مرة أخرى');
-            wBtn.classList.toggle('liked');
-        });
-        return;
-    }
-    // Cart add
-    var cBtn = e.target.closest('.cart-btn');
-    if (cBtn) {
-        e.preventDefault();
-        e.stopPropagation();
-        var card = cBtn.closest('[data-pid]');
-        if (!card) return;
-        var pid = card.dataset.pid;
-        if (!pid) return;
-        cBtn.disabled = true;
-        fetch('/cart/add', {
-            method: 'POST',
-            headers: {'Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]')?.content,'X-Requested-With':'XMLHttpRequest'},
-            body: JSON.stringify({product_id: pid, quantity: 1})
-        }).then(function(r){return r.json()}).then(function(d){
-            document.dispatchEvent(new CustomEvent('cart-updated'));
-            if (d.message) wlToast(d.message);
-        }).catch(function(){
-            wlToast('حدث خطأ، حاولي مرة أخرى');
-        }).finally(function(){
-            cBtn.disabled = false;
-        });
-        return;
-    }
-});
-
-// Back to Top
-(function() {
-    var btn = document.getElementById('homeBackToTop');
-    if (!btn) return;
-    window.addEventListener('scroll', function() {
-        if (window.scrollY > 400) {
-            btn.classList.add('visible');
-        } else {
-            btn.classList.remove('visible');
-        }
-    }, { passive: true });
-    btn.addEventListener('click', function() {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-})();
-</script>
-
-{{-- Toast for add-to-cart / wishlist feedback --}}
-<div id="wishlist-toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 translate-y-4 z-50 rounded-xl bg-gray-900 px-4 py-3 text-sm font-semibold text-white opacity-0 shadow-lg transition-all duration-300 pointer-events-none"></div>
-
 @endpush

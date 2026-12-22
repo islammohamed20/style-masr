@@ -1,700 +1,241 @@
 @extends('layouts.frontend')
 
-@section('title', __('messages.products.title') . ' - Style Masr')
+@php
+    $isRtl = app()->getLocale() === 'ar';
+    $activeCategory = request('category') ? $categories->firstWhere('slug', request('category')) : null;
+    $activeBrand = request('brand') ? $brands->firstWhere('slug', request('brand')) : null;
+    $filter = request('filter');
+    $pageTitle = $activeCategory ? localized($activeCategory, 'name')
+        : ($activeBrand ? localized($activeBrand, 'name')
+        : ($filter === 'new' ? __('messages.ui.new_in')
+        : ($filter === 'sale' ? __('messages.ui.sale')
+        : (request('sort') === 'popular' ? __('messages.ui.bestsellers')
+        : (request('search') ? '“' . request('search') . '”' : __('messages.ui.shop_all'))))));
+    $currentSort = request('sort', $filter === 'new' ? 'newest' : 'random');
+    $sorts = [
+        'random' => __('messages.ui.sort_recommended'),
+        'newest' => __('messages.products.sort_newest'),
+        'popular' => __('messages.products.sort_popular'),
+        'price_low' => __('messages.products.sort_price_low'),
+        'price_high' => __('messages.products.sort_price_high'),
+    ];
+    $hasFilters = request()->hasAny(['category', 'brand', 'min_price', 'max_price', 'search', 'filter']);
+@endphp
+
+@section('title', $pageTitle . ' — Style Masr')
+
+@section('body_bg', 'bg-ivory')
 
 @section('content')
+<div x-data="{ filterOpen: false }">
 
-{{-- ============================================================
-     CATEGORIES CIRCULAR SHOWCASE
-============================================================ --}}
-@if($categories->isNotEmpty())
-<section class="bg-white border-b border-gray-100 py-6">
-    <div class="container mx-auto px-4">
-        <div class="flex items-center justify-between mb-5">
-            <h2 class="text-lg md:text-xl font-bold text-gray-900 flex items-center gap-2">
-                <i class="fas fa-th-large text-[#C9A84C]"></i>
-                تسوقي حسب التصنيف
-            </h2>
-            <a href="{{ route('products.index') }}" class="text-sm font-semibold text-[#C9A84C] hover:text-[#b8860b] transition">
-                عرض الكل <i class="fas fa-arrow-left text-xs"></i>
-            </a>
+    {{-- ============ PAGE HEADER ============ --}}
+    <div class="container-lux pt-4 lg:pt-6 pb-3 lg:pb-4">
+        <nav class="hidden md:block text-sm text-muted mb-2" aria-label="Breadcrumb">
+            <a href="{{ route('home') }}" class="hover:text-ink">{{ __('messages.ui.home') }}</a>
+            <span class="mx-1.5">/</span>
+            <span class="text-ink">{{ $pageTitle }}</span>
+        </nav>
+        <div class="flex items-end justify-between gap-4">
+            <h1 class="text-2xl lg:text-3xl font-extrabold leading-tight min-w-0 break-words">{{ $pageTitle }} <span class="text-sm font-normal text-muted whitespace-nowrap">{{ __('messages.ui.results', ['count' => $products->total()]) }}</span></h1>
+            <label class="hidden lg:inline-flex items-center gap-2 text-sm shrink-0">
+                <span class="text-muted">{{ __('messages.ui.sort') }}</span>
+                <select onchange="window.location.href=this.value" class="h-11 rounded-[6px] border-line-strong bg-white ps-3 pe-9 text-sm font-bold focus:ring-0 focus:border-ink cursor-pointer rtl:ps-9 rtl:pe-3 rtl:[background-position:left_0.5rem_center]">
+                    @foreach($sorts as $val => $label)
+                    <option value="{{ route('products.index', array_merge(request()->except(['sort', 'page', 'seed', 'per']), ['sort' => $val])) }}" {{ $currentSort === $val ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </label>
         </div>
-        <div class="flex gap-4 md:gap-6 overflow-x-auto pb-2 scrollbar-hide" style="scrollbar-width:none; -ms-overflow-style:none;">
-            {{-- All Products Link --}}
-            <a href="{{ route('products.index') }}"
-               class="flex flex-col items-center gap-2 flex-shrink-0 group transition-transform hover:scale-105">
-                <div class="w-20 h-20 md:w-24 md:h-24 rounded-full {{ !request('category') ? 'ring-3 ring-[#C9A84C] ring-offset-2' : 'ring-2 ring-gray-200' }} overflow-hidden bg-gradient-to-br from-gray-900 to-gray-700 flex items-center justify-center shadow-lg group-hover:shadow-xl transition-all">
-                    <i class="fas fa-th text-2xl md:text-3xl text-white"></i>
-                </div>
-                <span class="text-xs md:text-sm font-semibold text-gray-700 group-hover:text-[#C9A84C] transition text-center leading-tight">الكل</span>
-            </a>
-            @foreach($categories as $category)
-            <a href="{{ route('products.index', ['category' => $category->slug]) }}"
-               class="flex flex-col items-center gap-2 flex-shrink-0 group transition-transform hover:scale-105">
-                <div class="w-20 h-20 md:w-24 md:h-24 rounded-full {{ request('category') === $category->slug ? 'ring-3 ring-[#C9A84C] ring-offset-2' : 'ring-2 ring-gray-200' }} overflow-hidden shadow-lg group-hover:shadow-xl transition-all relative">
-                    @if($category->image)
-                    <img src="{{ asset('storage/' . $category->image) }}"
-                         alt="{{ $category->name_ar }}"
-                         class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
-                    @else
-                    <div class="w-full h-full bg-gradient-to-br from-[#C9A84C]/20 to-[#C9A84C]/5 flex items-center justify-center">
-                        <i class="fas fa-tag text-2xl text-[#C9A84C]/60"></i>
+    </div>
+
+    {{-- ============ FILTER BAR (mobile / tablet) ============ --}}
+    <div class="lg:hidden sticky top-[108px] z-30 bg-white border-y border-line">
+        <button type="button" @click="filterOpen = true" class="container-lux h-12 flex items-center justify-between text-sm font-bold">
+            <span class="inline-flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg>
+                {{ __('messages.ui.filter') }}
+            </span>
+            <span class="font-normal text-muted">{{ $sorts[$currentSort] ?? '' }}</span>
+        </button>
+    </div>
+
+    <div class="container-lux pt-2 lg:pt-0 !px-2 sm:!px-5 lg:!px-6">
+        <div class="lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-3.5 lg:items-start">
+
+            {{-- ============ SIDEBAR (desktop) ============ --}}
+            <aside class="hidden lg:block sticky top-[84px]">
+                <div class="panel p-5 space-y-7 text-[15px] max-h-[calc(100vh-100px)] overflow-y-auto">
+                    @if($categories->isNotEmpty())
+                    <div>
+                        <h2 class="eyebrow mb-3">{{ __('messages.ui.categories') }}</h2>
+                        <ul>
+                            @foreach($categories as $category)
+                            <li><a href="{{ route('products.index', array_merge(request()->except(['category', 'page']), ['category' => $category->slug])) }}"
+                                   class="{{ request('category') === $category->slug ? 'font-extrabold' : 'text-muted hover:text-ink' }} flex items-center min-h-[36px]">{{ localized($category, 'name') }}</a></li>
+                            @endforeach
+                        </ul>
                     </div>
                     @endif
-                </div>
-                <span class="text-xs md:text-sm font-semibold {{ request('category') === $category->slug ? 'text-[#C9A84C]' : 'text-gray-700 group-hover:text-[#C9A84C]' }} transition text-center leading-tight max-w-[80px] md:max-w-[100px] truncate">{{ $category->name_ar }}</span>
-            </a>
-            @endforeach
-        </div>
-    </div>
-</section>
-@endif
 
-{{-- ============================================================
-     MOBILE FILTER BOTTOM SHEET (Alpine.js)
-============================================================ --}}
-<div x-data="{
-    filterOpen: false,
-    activeChips: [],
-    toggleChip(val) {
-        if (this.activeChips.includes(val)) {
-            this.activeChips = this.activeChips.filter(c => c !== val);
-        } else {
-            this.activeChips.push(val);
-        }
-    }
-}" class="relative">
-
-    {{-- ========== FILTER CHIPS BAR (Mobile only) ========== --}}
-    <div class="md:hidden sticky top-[68px] z-30 bg-white border-b border-gray-100 shadow-sm">
-        <div class="flex items-center gap-2 px-4 py-3 overflow-x-auto scrollbar-hide" style="scrollbar-width:none;">
-            {{-- All Filters Button --}}
-            <button @click="filterOpen = true"
-                class="flex-shrink-0 flex items-center gap-2 bg-primary-500 text-white text-sm font-semibold px-4 py-2 rounded-full shadow-md whitespace-nowrap">
-                <i class="fas fa-sliders-h text-xs"></i>
-                <span>{{ __('messages.products.filters') }}</span>
-            </button>
-
-            {{-- Category Chips --}}
-            @if($categories->isNotEmpty())
-                @foreach($categories->take(6) as $cat)
-                <a href="{{ route('products.index', ['category' => $cat->slug]) }}"
-                   class="flex-shrink-0 text-sm font-medium px-4 py-2 rounded-full border whitespace-nowrap transition
-                          {{ request('category') === $cat->slug
-                             ? 'bg-gray-900 text-white border-gray-900'
-                             : 'bg-white text-gray-700 border-gray-200 hover:border-primary-500 hover:text-primary-600' }}">
-                    {{ $cat->name_ar }}
-                </a>
-                @endforeach
-            @endif
-
-            {{-- Quick Sort Chips --}}
-            <a href="{{ route('products.index', array_merge(request()->except(['sort','page']), ['sort' => 'random'])) }}"
-               class="flex-shrink-0 text-sm font-medium px-4 py-2 rounded-full border whitespace-nowrap transition
-                      {{ (request('sort', 'random') === 'random') ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-primary-500' }}">
-                {{ __('messages.products.sort_random') }}
-            </a>
-            <a href="{{ route('products.index', array_merge(request()->except(['sort','page']), ['sort' => 'price_low'])) }}"
-               class="flex-shrink-0 text-sm font-medium px-4 py-2 rounded-full border whitespace-nowrap transition
-                      {{ request('sort') === 'price_low' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-primary-500' }}">
-                {{ __('messages.products.sort_price_low') }}
-            </a>
-            <a href="{{ route('products.index', array_merge(request()->except(['sort','page']), ['sort' => 'popular'])) }}"
-               class="flex-shrink-0 text-sm font-medium px-4 py-2 rounded-full border whitespace-nowrap transition
-                      {{ request('sort') === 'popular' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-primary-500' }}">
-                {{ __('messages.products.sort_popular') }}
-            </a>
-            <a href="{{ route('products.index', array_merge(request()->except(['sort','page']), ['sort' => 'newest'])) }}"
-               class="flex-shrink-0 text-sm font-medium px-4 py-2 rounded-full border whitespace-nowrap transition
-                      {{ request('sort') === 'newest' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-primary-500' }}">
-                {{ __('messages.products.sort_newest') }}
-            </a>
-        </div>
-    </div>
-
-    {{-- ========== BOTTOM SHEET OVERLAY ========== --}}
-    <div x-show="filterOpen"
-         class="fixed inset-0 bg-black/50 z-50 md:hidden"
-         x-transition:enter="transition ease-out duration-200"
-         x-transition:enter-start="opacity-0"
-         x-transition:enter-end="opacity-100"
-         x-transition:leave="transition ease-in duration-150"
-         x-transition:leave-start="opacity-100"
-         x-transition:leave-end="opacity-0"
-         @click="filterOpen = false"
-         x-cloak>
-    </div>
-
-    {{-- ========== BOTTOM SHEET PANEL ========== --}}
-    <div x-show="filterOpen"
-         class="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl shadow-2xl max-h-[85vh] overflow-y-auto md:hidden"
-         x-transition:enter="transition ease-out duration-300 transform"
-         x-transition:enter-start="translate-y-full"
-         x-transition:enter-end="translate-y-0"
-         x-transition:leave="transition ease-in duration-200 transform"
-         x-transition:leave-start="translate-y-0"
-         x-transition:leave-end="translate-y-full"
-         x-cloak>
-
-        {{-- Handle --}}
-        <div class="flex justify-center pt-3 pb-2">
-            <div class="w-12 h-1.5 bg-gray-300 rounded-full"></div>
-        </div>
-
-        <div class="flex items-center justify-between px-6 py-3 border-b border-gray-100">
-            <h3 class="text-lg font-bold">{{ __('messages.products.filter_results') }}</h3>
-            <button @click="filterOpen = false" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200">
-                <i class="fas fa-times text-sm"></i>
-            </button>
-        </div>
-
-        <div class="px-6 py-4">
-            <form action="{{ route('products.index') }}" method="GET" id="mobile-filter-form">
-
-                {{-- Categories --}}
-                @if($categories->isNotEmpty())
-                <div class="mb-6">
-                    <h4 class="font-bold text-gray-800 mb-3">{{ __('messages.products.categories') }}</h4>
-                    <div class="flex flex-wrap gap-2">
-                        @foreach($categories as $category)
-                        <label class="cursor-pointer">
-                            <input type="radio" name="category" value="{{ $category->slug }}"
-                                   {{ request('category') === $category->slug ? 'checked' : '' }}
-                                   class="hidden peer">
-                            <span class="block px-4 py-2 text-sm rounded-full border border-gray-200 font-medium
-                                         peer-checked:bg-gray-900 peer-checked:text-white peer-checked:border-gray-900
-                                         hover:border-primary-500 transition">
-                                {{ localized($category, 'name') }}
-                            </span>
-                        </label>
-                        @endforeach
+                    @if($brands->isNotEmpty())
+                    <div>
+                        <h2 class="eyebrow mb-3">{{ __('messages.ui.brands') }}</h2>
+                        <ul>
+                            @foreach($brands as $brand)
+                            <li><a href="{{ route('products.index', array_merge(request()->except(['brand', 'page']), ['brand' => $brand->slug])) }}"
+                                   class="{{ request('brand') === $brand->slug ? 'font-extrabold' : 'text-muted hover:text-ink' }} flex items-center min-h-[36px]">{{ localized($brand, 'name') }}</a></li>
+                            @endforeach
+                        </ul>
                     </div>
-                </div>
-                @endif
-
-                {{-- Price Range --}}
-                <div class="mb-6">
-                    <h4 class="font-bold text-gray-800 mb-3">{{ __('messages.products.price_range') }}</h4>
-                    <div class="flex gap-3">
-                        <div class="flex-1">
-                            <label class="text-xs text-gray-500 mb-1 block">من (جنيه)</label>
-                            <input type="number" name="min_price" placeholder="0"
-                                   value="{{ request('min_price') }}"
-                                   class="input-field text-sm py-2">
-                        </div>
-                        <div class="flex-1">
-                            <label class="text-xs text-gray-500 mb-1 block">إلى (جنيه)</label>
-                            <input type="number" name="max_price" placeholder="5000"
-                                   value="{{ request('max_price') }}"
-                                   class="input-field text-sm py-2">
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Sort --}}
-                <div class="mb-6">
-                    <h4 class="font-bold text-gray-800 mb-3">{{ __('messages.products.sort_by') }}</h4>
-                    <div class="grid grid-cols-2 gap-2">
-                        @foreach([
-                            ['val' => 'random', 'label' => __('messages.products.sort_random')],
-                            ['val' => 'newest', 'label' => __('messages.products.sort_newest')],
-                            ['val' => 'popular', 'label' => __('messages.products.sort_popular')],
-                            ['val' => 'price_low', 'label' => __('messages.products.sort_price_low')],
-                            ['val' => 'price_high', 'label' => __('messages.products.sort_price_high')],
-                        ] as $sort)
-                        <label class="cursor-pointer">
-                            <input type="radio" name="sort" value="{{ $sort['val'] }}"
-                                   {{ request('sort') === $sort['val'] ? 'checked' : '' }}
-                                   class="hidden peer">
-                            <span class="block text-center px-3 py-2 text-sm rounded-xl border border-gray-200 font-medium
-                                         peer-checked:bg-primary-500 peer-checked:text-white peer-checked:border-primary-500
-                                         hover:border-primary-400 transition">
-                                {{ $sort['label'] }}
-                            </span>
-                        </label>
-                        @endforeach
-                    </div>
-                </div>
-
-                <div class="flex gap-3 pb-4">
-                    <a href="{{ route('products.index') }}"
-                       class="flex-1 text-center py-3 rounded-xl border border-gray-300 font-semibold text-gray-700 hover:bg-gray-50 transition">
-                        {{ __('messages.products.reset') }}
-                    </a>
-                    <button type="submit" @click="filterOpen = false"
-                            class="flex-1 btn-primary py-3 rounded-xl">
-                        {{ __('messages.products.show_results') }}
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    {{-- ========== MAIN CONTENT AREA ========== --}}
-    <div class="container mx-auto px-4 py-6">
-        <div class="flex flex-col md:flex-row gap-6">
-
-            {{-- ===== DESKTOP SIDEBAR FILTER ===== --}}
-            <aside class="hidden md:block w-64 flex-shrink-0">
-                <div class="card p-5 sticky top-24">
-                    <h3 class="font-bold text-lg mb-5 flex items-center gap-2">
-                        <i class="fas fa-sliders-h text-primary-500"></i>
-                        {{ __('messages.products.filter_by') }}
-                    </h3>
+                    @endif
 
                     <form action="{{ route('products.index') }}" method="GET">
-                        @if($categories->isNotEmpty())
-                        <div class="mb-6">
-                            <h4 class="font-semibold text-gray-700 mb-3 text-sm uppercase tracking-wide">{{ __('messages.products.categories') }}</h4>
-                            <ul class="space-y-2">
-                                @foreach($categories as $category)
-                                <li>
-                                    <a href="{{ route('products.index', ['category' => $category->slug]) }}"
-                                       class="flex items-center gap-2 text-sm py-1.5 px-3 rounded-lg transition
-                                              {{ request('category') === $category->slug
-                                                 ? 'bg-primary-50 text-primary-600 font-semibold'
-                                                 : 'text-gray-600 hover:bg-gray-50 hover:text-primary-600' }}">
-                                        <i class="fas fa-circle text-[6px]"></i>
-                                        {{ localized($category, 'name') }}
-                                    </a>
-                                </li>
-                                @endforeach
-                            </ul>
+                        @foreach(request()->except(['min_price', 'max_price', 'page', 'seed', 'per']) as $k => $v)
+                            @if(is_string($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
+                        @endforeach
+                        <h2 class="eyebrow mb-3">{{ __('messages.ui.price') }} <span class="text-muted font-normal">({{ $isRtl ? 'ج.م' : 'EGP' }})</span></h2>
+                        <div class="flex items-center gap-2">
+                            <input type="number" name="min_price" min="0" placeholder="{{ __('messages.ui.from') }}" value="{{ request('min_price') }}" class="input-field !py-2 !px-3 text-sm">
+                            <span class="text-muted-300">–</span>
+                            <input type="number" name="max_price" min="0" placeholder="{{ __('messages.ui.to') }}" value="{{ request('max_price') }}" class="input-field !py-2 !px-3 text-sm">
                         </div>
-                        @endif
-
-                        @if($brands->isNotEmpty())
-                        <div class="mb-6">
-                            <h4 class="font-semibold text-gray-700 mb-3 text-sm uppercase tracking-wide">{{ __('messages.products.brands') }}</h4>
-                            <ul class="space-y-2">
-                                @foreach($brands as $brand)
-                                <li>
-                                    <a href="{{ route('products.index', ['brand' => $brand->slug]) }}"
-                                       class="flex items-center gap-2 text-sm py-1.5 px-3 rounded-lg transition
-                                              {{ request('brand') === $brand->slug
-                                                 ? 'bg-primary-50 text-primary-600 font-semibold'
-                                                 : 'text-gray-600 hover:bg-gray-50 hover:text-primary-600' }}">
-                                        <i class="fas fa-circle text-[6px]"></i>
-                                        {{ localized($brand, 'name') }}
-                                    </a>
-                                </li>
-                                @endforeach
-                            </ul>
-                        </div>
-                        @endif
-
-                        <div class="mb-6">
-                            <h4 class="font-semibold text-gray-700 mb-3 text-sm uppercase tracking-wide">{{ __('messages.products.price_range') }}</h4>
-                            <div class="flex gap-2 mb-3">
-                                <input type="number" name="min_price" placeholder="من"
-                                       value="{{ request('min_price') }}"
-                                       class="input-field py-2 px-3 text-sm">
-                                <input type="number" name="max_price" placeholder="إلى"
-                                       value="{{ request('max_price') }}"
-                                       class="input-field py-2 px-3 text-sm">
-                            </div>
-                            <button type="submit" class="btn-primary w-full py-2 text-sm">تطبيق</button>
-                        </div>
+                        <button type="submit" class="btn-outline w-full mt-3 !py-2.5 text-sm">{{ __('messages.ui.apply') }}</button>
                     </form>
+
+                    @if($hasFilters)
+                    <a href="{{ route('products.index') }}" class="inline-block text-muted underline underline-offset-4 hover:text-ink">{{ __('messages.ui.clear_all') }}</a>
+                    @endif
                 </div>
             </aside>
 
-            {{-- ===== PRODUCTS GRID ===== --}}
-            <div class="flex-1">
-                {{-- Desktop Toolbar --}}
-                <div class="hidden md:flex card p-4 mb-5 justify-between items-center">
-                    <p class="text-gray-600 text-sm">
-                        عرض <span class="font-bold text-gray-900">{{ $products->count() }}</span>
-                        من <span class="font-bold text-gray-900">{{ $products->total() }}</span> منتج
-                    </p>
-                    <select onchange="window.location.href=this.value" class="input-field py-2 text-sm w-auto">
-                        <option value="{{ route('products.index', array_merge(request()->except('sort'), ['sort' => 'random'])) }}" {{ (request('sort', 'random') === 'random') ? 'selected' : '' }}>{{ __('messages.products.sort_random') }}</option>
-                        <option value="{{ route('products.index', array_merge(request()->except('sort'), ['sort' => 'newest'])) }}" {{ request('sort') === 'newest' ? 'selected' : '' }}>{{ __('messages.products.sort_newest') }}</option>
-                        <option value="{{ route('products.index', array_merge(request()->except('sort'), ['sort' => 'price_low'])) }}" {{ request('sort') === 'price_low' ? 'selected' : '' }}>{{ __('messages.products.sort_price_low') }}</option>
-                        <option value="{{ route('products.index', array_merge(request()->except('sort'), ['sort' => 'price_high'])) }}" {{ request('sort') === 'price_high' ? 'selected' : '' }}>{{ __('messages.products.sort_price_high') }}</option>
-                        <option value="{{ route('products.index', array_merge(request()->except('sort'), ['sort' => 'popular'])) }}" {{ request('sort') === 'popular' ? 'selected' : '' }}>{{ __('messages.products.sort_popular') }}</option>
-                        <option value="{{ route('products.index', array_merge(request()->all(), ['sort' => 'rating'])) }}" {{ request('sort') === 'rating' ? 'selected' : '' }}>الأعلى تقييماً</option>
-                    </select>
-                </div>
-
+            {{-- ============ GRID ============ --}}
+            <div>
                 @if($products->isNotEmpty())
-                {{-- Skeleton Loader (visible only while page is loading) --}}
-                <div id="skeleton-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-5" aria-hidden="true">
-                    @for($s = 0; $s < 8; $s++)
-                    <div class="animate-pulse bg-white rounded-2xl overflow-hidden shadow-[0_2px_12px_-2px_rgba(0,0,0,0.06)] flex flex-col">
-                        <div class="bg-gray-200 h-48 md:h-64 w-full"></div>
-                        <div class="p-3 md:p-4 space-y-2.5">
-                            <div class="h-2.5 bg-gray-200 rounded w-1/4"></div>
-                            <div class="h-4 bg-gray-200 rounded w-5/6"></div>
-                            <div class="h-3.5 bg-gray-200 rounded w-3/5"></div>
-                            <div class="h-5 bg-gray-200 rounded w-2/5 mt-1"></div>
-                            <div class="h-9 bg-gray-200 rounded-xl w-full mt-2"></div>
-                        </div>
-                    </div>
-                    @endfor
-                </div>
-                {{-- Products Grid --}}
-                <div id="products-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-5 opacity-0 transition-opacity duration-500">
+                <div id="products-grid" class="market-grid sm:grid-cols-3 xl:grid-cols-4">
                     @foreach($products as $product)
-                    <div class="group relative bg-white rounded-2xl overflow-hidden shadow-[0_2px_12px_-2px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_40px_-8px_rgba(201,168,76,0.18)] hover:-translate-y-1 transition-all duration-300 flex flex-col">
-
-                        {{-- Product Image --}}
-                        <a href="{{ route('products.show', $product->slug) }}" class="block relative overflow-hidden">
-                            @if($product->primaryImage)
-                            @php
-                                $imageUrl = $product->primaryImage->thumbnail_path ?? $product->primaryImage->image_path;
-                                if (str_starts_with($imageUrl, 'http')) {
-                                    $imageSrc = $imageUrl;
-                                } else {
-                                    $imageSrc = asset('storage/' . $imageUrl);
-                                }
-                            @endphp
-                            <img src="{{ $imageSrc }}"
-                                 alt="{{ localized($product, 'name') }}" loading="lazy"
-                                 class="w-full h-48 md:h-64 object-cover group-hover:scale-105 transition duration-500">
-                            @else
-                            <div class="w-full h-48 md:h-64 bg-gradient-to-br from-gray-100 to-gray-200 flex flex-col items-center justify-center text-gray-400">
-                                <i class="fas fa-image text-4xl mb-2"></i>
-                                <span class="text-xs">{{ __('messages.products.no_image') }}</span>
-                            </div>
-                            @endif
-
-                            {{-- Badges --}}
-                            <div class="absolute top-2 right-2 flex flex-col gap-1">
-                                @if($product->discount_percentage)
-                                <span class="bg-red-500 text-white text-[10px] md:text-xs font-bold px-2 py-0.5 rounded-full shadow">
-                                    -{{ $product->discount_percentage }}%
-                                </span>
-                                @endif
-                                @if($product->is_new)
-                                <span class="bg-emerald-500 text-white text-[10px] md:text-xs font-bold px-2 py-0.5 rounded-full shadow">
-                                    {{ __('messages.products.new') }}
-                                </span>
-                                @endif
-                            </div>
-                        </a>
-
-                        {{-- Product Info --}}
-                        <div class="p-3 md:p-4 flex flex-col flex-1">
-                            @if($product->brand)
-                            <p class="text-[10px] md:text-xs text-gray-400 mb-1 font-medium uppercase tracking-wide">{{ localized($product->brand, 'name') }}</p>
-                            @endif
-
-                            <a href="{{ route('products.show', $product->slug) }}"
-                               class="font-semibold text-gray-800 text-sm md:text-base line-clamp-2 leading-snug mb-2 hover:text-primary-600 transition flex-1">
-                                {{ localized($product, 'name') }}
-                            </a>
-
-                            {{-- Rating --}}
-                            @if($product->rating > 0)
-                            <div class="flex items-center gap-1 mb-2">
-                                <div class="flex text-amber-400 text-xs">
-                                    @for($i = 1; $i <= 5; $i++)
-                                        <i class="fas fa-star{{ $i <= $product->rating ? '' : ' opacity-30' }}"></i>
-                                    @endfor
-                                </div>
-                                <span class="text-[10px] text-gray-400">({{ $product->reviews_count }})</span>
-                            </div>
-                            @endif
-
-                            {{-- Compact variant preview (fixed height) --}}
-                            <div class="h-5 overflow-hidden mb-2">
-                                @php
-                                    $colorCodes = [];
-                                    $sizeLabels = [];
-                                    $attrCache = \Illuminate\Support\Facades\Cache::remember('card_attr_values_compact', 3600, function () {
-                                        return \App\Models\Attribute::with(['values' => fn($q) => $q->orderBy('order')])
-                                            ->where('is_visible', true)
-                                            ->get()
-                                            ->keyBy('id');
-                                    });
-                                    $valueToAttr = \Illuminate\Support\Facades\Cache::remember('card_value_to_attr_compact', 3600, function () {
-                                        return \App\Models\AttributeValue::query()->pluck('attribute_id', 'id')->toArray();
-                                    });
-                                    foreach (($product->activeVariants ?? collect()) as $v) {
-                                        $vAttrs = $v->attributes ?? [];
-                                        foreach ($vAttrs as $attrKey => $valueId) {
-                                            $attrId = is_numeric($attrKey) ? ($valueToAttr[$valueId] ?? null) : $attrKey;
-                                            if (!$attrId) continue;
-                                            if (!isset($attrCache[$attrId])) continue;
-                                            $attr = $attrCache[$attrId];
-                                            $val = $attr->values->firstWhere('id', $valueId);
-                                            if (!$val) continue;
-                                            if ($attr->type === 'color' && $val->color_code) {
-                                                $colorCodes[$valueId] = $val->color_code;
-                                            } else {
-                                                $sizeLabels[$valueId] = $val->value_ar;
-                                            }
-                                        }
-                                    }
-                                @endphp
-                                @if(!empty($colorCodes) || !empty($sizeLabels))
-                                    <div class="flex items-center gap-1.5 flex-nowrap overflow-hidden">
-                                        @foreach(array_slice($colorCodes, 0, 4) as $code)
-                                            <span class="w-3.5 h-3.5 rounded-full border border-gray-300 inline-block flex-shrink-0" style="background: {{ $code }}"></span>
-                                        @endforeach
-                                        @foreach(array_slice($sizeLabels, 0, 2) as $label)
-                                            <span class="text-[10px] font-semibold text-gray-500 uppercase flex-shrink-0">{{ $label }}</span>
-                                        @endforeach
-                                    </div>
-                                @endif
-                            </div>
-
-                            {{-- Price --}}
-                            <div class="flex items-baseline gap-2 mb-3">
-                                @if($product->sale_price)
-                                <span class="text-primary-500 font-bold text-base md:text-lg">{{ number_format($product->sale_price) }} ج.م</span>
-                                <span class="text-gray-300 line-through text-xs md:text-sm">{{ number_format($product->price) }}</span>
-                                @else
-                                <span class="text-primary-500 font-bold text-base md:text-lg">{{ number_format($product->price) }} ج.م</span>
-                                @endif
-                            </div>
-
-                            {{-- Action Buttons --}}
-                            <div class="flex gap-2 mt-auto">
-                                {{-- Add to Cart --}}
-                                @php
-                                    $variantChoices = ($product->activeVariants ?? collect())
-                                        ->map(fn($v) => [
-                                            'id' => $v->id,
-                                            'name' => localized($v, 'name') ?: 'متغير',
-                                            'stock' => (int) ($v->stock_quantity ?? 0),
-                                        ])
-                                        ->values();
-                                @endphp
-                                <form id="card-cart-form-{{ $product->id }}"
-                                      action="{{ route('cart.add') }}"
-                                      method="POST"
-                                      class="flex-1"
-                                      data-variants='@json($variantChoices)'>
-                                    @csrf
-                                    <input type="hidden" name="product_id" value="{{ $product->id }}">
-                                    <input type="hidden" name="variant_id" id="card-variant-id-{{ $product->id }}" value="">
-                                    <input type="hidden" name="quantity" value="1">
-                                    <button type="button"
-                                            onclick="handleCardAddToCart({{ $product->id }})"
-                                            class="w-full bg-gray-900 hover:bg-gray-700 text-white text-xs md:text-sm font-semibold py-2 md:py-2.5 rounded-xl transition duration-300 flex items-center justify-center gap-1.5 shadow-sm">
-                                        <i class="fas fa-shopping-bag text-xs"></i>
-                                        <span class="hidden sm:inline">{{ __('messages.product.add_to_cart') }}</span>
-                                        <span class="sm:hidden">{{ __('messages.products.add_to_cart_short') }}</span>
-                                    </button>
-                                </form>
-
-                                {{-- Wishlist --}}
-                                <button type="button"
-                                        onclick="toggleWishlistAjax({{ $product->id }}, this)"
-                                        class="wishlist-btn-card w-10 h-10 rounded-xl border border-gray-200 flex items-center justify-center text-gray-400 hover:text-red-500 hover:border-red-200 hover:bg-red-50 transition duration-300"
-                                        title="{{ __('messages.product.add_to_wishlist') }}">
-                                    <i class="fas fa-heart text-sm"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+                        @include('partials.product-card', ['product' => $product, 'eager' => $loop->index < 4])
                     @endforeach
                 </div>
 
-                {{-- Load More Button --}}
                 @if($products->hasMorePages())
-                <div class="mt-8 pb-4 flex justify-center" id="load-more-container">
-                    <button type="button" 
-                            id="load-more-btn"
-                            data-next-page="{{ $products->currentPage() + 1 }}"
-                            class="bg-[#C9A84C] hover:bg-[#A88A3A] text-white font-bold py-3 px-8 rounded-xl transition duration-300 shadow-md hover:shadow-lg flex items-center justify-center gap-2">
-                        <span>تحميل المزيد من المنتجات</span>
+                <div class="mt-7 flex flex-col items-center gap-3" id="load-more-container">
+                    <p class="text-sm text-muted" id="load-more-progress">{{ $products->lastItem() }} / {{ $products->total() }}</p>
+                    <button type="button" id="load-more-btn" data-next-page="{{ $products->currentPage() + 1 }}" data-seed="{{ $randomSeed }}" class="btn-outline min-w-[220px]">
+                        <span>{{ __('messages.ui.load_more') }}</span>
                         <i class="fas fa-spinner fa-spin hidden" id="load-more-spinner"></i>
                     </button>
                 </div>
                 @endif
-
                 @else
-                <div class="card p-12 text-center">
-                    <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <i class="fas fa-box-open text-gray-300 text-3xl"></i>
-                    </div>
-                    <h3 class="text-xl font-bold mb-2 text-gray-800">{{ __('messages.products.empty_title') }}</h3>
-                    <p class="text-gray-500 mb-6">جرب تغيير {{ __('messages.products.filters') }} أو ابحثي عن منتجات أخرى</p>
-                    <a href="{{ route('products.index') }}" class="btn-primary inline-block">{{ __('messages.products.all_products') }}</a>
+                <div class="panel py-16 px-6 text-center">
+                    <h2 class="display-title text-3xl">{{ __('messages.ui.no_results_title') }}</h2>
+                    <p class="mt-4 text-muted">{{ __('messages.ui.no_results_text') }}</p>
+                    <a href="{{ route('products.index') }}" class="btn-primary mt-8">{{ __('messages.ui.shop_all') }}</a>
                 </div>
                 @endif
             </div>
         </div>
     </div>
 
-    <div id="card-variant-picker-modal" class="fixed inset-0 z-[120] hidden items-center justify-center p-4">
-        <div class="absolute inset-0 bg-black/45" onclick="closeCardVariantPicker()"></div>
-        <div class="relative w-full max-w-md rounded-2xl bg-white shadow-2xl p-5">
-            <div class="flex items-center justify-between mb-3">
-                <h3 class="text-lg font-bold text-gray-900">اختيار المتغير</h3>
-                <button type="button" onclick="closeCardVariantPicker()" class="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-500">
-                    <i class="fas fa-times"></i>
+    {{-- ============ FILTER DRAWER (mobile / tablet) ============ --}}
+    <div x-show="filterOpen" x-cloak class="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" @keydown.escape.window="filterOpen = false">
+        <div class="absolute inset-0 bg-black/50" @click="filterOpen = false"></div>
+        <form action="{{ route('products.index') }}" method="GET"
+              class="absolute inset-y-0 end-0 w-[88%] max-w-sm bg-white flex flex-col"
+              x-show="filterOpen"
+              x-transition:enter="transition ease-out duration-300" x-transition:enter-start="{{ $isRtl ? '-translate-x-full' : 'translate-x-full' }}" x-transition:enter-end="translate-x-0"
+              x-transition:leave="transition ease-in duration-200" x-transition:leave-start="translate-x-0" x-transition:leave-end="{{ $isRtl ? '-translate-x-full' : 'translate-x-full' }}">
+            @foreach(request()->only(['search', 'filter', 'brand']) as $k => $v)
+                @if(is_string($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
+            @endforeach
+            <div class="flex items-center justify-between h-14 px-5 border-b border-line">
+                <p class="font-extrabold text-lg">{{ __('messages.ui.filter') }}</p>
+                <button type="button" @click="filterOpen = false" class="w-10 h-10 -me-2 inline-flex items-center justify-center" aria-label="{{ __('messages.ui.close') }}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
                 </button>
             </div>
-            <p class="text-sm text-gray-500 mb-3">هذا المنتج متاح بأكثر من لون/مقاس. اختاري المتغير أولاً.</p>
-            <div id="card-variant-options" class="space-y-2 max-h-72 overflow-auto"></div>
-        </div>
+            <div class="flex-1 overflow-y-auto px-5 py-6 space-y-9">
+                @if($categories->isNotEmpty())
+                <fieldset>
+                    <legend class="eyebrow mb-3">{{ __('messages.ui.categories') }}</legend>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach($categories as $category)
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="{{ $category->slug }}" {{ request('category') === $category->slug ? 'checked' : '' }} class="sr-only peer">
+                            <span class="chip peer-checked:bg-ink peer-checked:text-paper peer-checked:border-ink">{{ localized($category, 'name') }}</span>
+                        </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+                @endif
+                <fieldset>
+                    <legend class="eyebrow mb-3">{{ __('messages.ui.price') }} ({{ $isRtl ? 'ج.م' : 'EGP' }})</legend>
+                    <div class="flex items-center gap-2">
+                        <input type="number" name="min_price" min="0" placeholder="{{ __('messages.ui.from') }}" value="{{ request('min_price') }}" class="input-field !py-2.5 text-sm">
+                        <span class="text-muted-300">–</span>
+                        <input type="number" name="max_price" min="0" placeholder="{{ __('messages.ui.to') }}" value="{{ request('max_price') }}" class="input-field !py-2.5 text-sm">
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend class="eyebrow mb-3">{{ __('messages.ui.sort') }}</legend>
+                    <div class="space-y-1">
+                        @foreach($sorts as $val => $label)
+                        <label class="flex items-center gap-3 py-2 cursor-pointer">
+                            <input type="radio" name="sort" value="{{ $val }}" {{ $currentSort === $val ? 'checked' : '' }} class="text-ink focus:ring-ink border-line-strong">
+                            <span class="text-sm">{{ $label }}</span>
+                        </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+            </div>
+            <div class="p-5 border-t border-line grid grid-cols-2 gap-3">
+                <a href="{{ route('products.index') }}" class="btn-outline !px-3">{{ __('messages.ui.clear_all') }}</a>
+                <button type="submit" class="btn-primary !px-3">{{ __('messages.ui.apply') }}</button>
+            </div>
+        </form>
     </div>
 </div>
-
-@push('styles')
-<style>
-.scrollbar-hide::-webkit-scrollbar { display: none; }
-.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
-</style>
-@endpush
+@endsection
 
 @push('scripts')
 <script>
-let cardVariantPickerState = null;
+document.addEventListener('DOMContentLoaded', function () {
+    var grid = document.getElementById('products-grid');
+    var btn = document.getElementById('load-more-btn');
+    if (!grid || !btn) return;
+    var spinner = document.getElementById('load-more-spinner');
+    var container = document.getElementById('load-more-container');
+    var progress = document.getElementById('load-more-progress');
 
-function handleCardAddToCart(productId) {
-    const form = document.getElementById(`card-cart-form-${productId}`);
-    if (!form) return;
+    btn.addEventListener('click', function () {
+        var nextPage = btn.getAttribute('data-next-page');
+        if (!nextPage) return;
+        var url = new URL(window.location.href);
+        url.searchParams.set('page', nextPage);
+        url.searchParams.set('seed', btn.getAttribute('data-seed'));
+        spinner.classList.remove('hidden');
+        btn.disabled = true;
 
-    let variants = [];
-    try {
-        variants = JSON.parse(form.dataset.variants || '[]');
-    } catch (e) {
-        variants = [];
-    }
-
-    const available = variants.filter(v => Number(v.stock) > 0);
-    const variantInput = document.getElementById(`card-variant-id-${productId}`);
-
-    if (!available.length) {
-        if (variantInput) variantInput.value = '';
-        submitCartAjax(form);
-        return;
-    }
-
-    if (available.length === 1) {
-        if (variantInput) variantInput.value = available[0].id;
-        submitCartAjax(form);
-        return;
-    }
-
-    cardVariantPickerState = { productId, available };
-    renderCardVariantOptions();
-    const modal = document.getElementById('card-variant-picker-modal');
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-}
-
-function renderCardVariantOptions() {
-    const wrap = document.getElementById('card-variant-options');
-    if (!wrap || !cardVariantPickerState) return;
-    wrap.innerHTML = '';
-
-    cardVariantPickerState.available.forEach((variant) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'w-full text-start rounded-xl border border-gray-200 px-3 py-2 hover:border-primary-400 hover:bg-primary-50 transition';
-        btn.innerHTML = `<div class="text-sm font-semibold text-gray-800">${variant.name || 'متغير'}</div>`;
-        btn.addEventListener('click', () => submitCardVariant(variant.id));
-        wrap.appendChild(btn);
-    });
-}
-
-function submitCardVariant(variantId) {
-    if (!cardVariantPickerState) return;
-    const productId = cardVariantPickerState.productId;
-    const form = document.getElementById(`card-cart-form-${productId}`);
-    const variantInput = document.getElementById(`card-variant-id-${productId}`);
-    if (variantInput) variantInput.value = variantId;
-    closeCardVariantPicker();
-    if (form) submitCartAjax(form);
-}
-
-function closeCardVariantPicker() {
-    const modal = document.getElementById('card-variant-picker-modal');
-    if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-    }
-    cardVariantPickerState = null;
-}
-
-function submitCartAjax(form) {
-    const formData = new FormData(form);
-    fetch(form.action, {
-        method: 'POST',
-        headers: {'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content, 'X-Requested-With': 'XMLHttpRequest'},
-        body: formData
-    }).then(function(r){return r.json()}).then(function(d){
-        document.dispatchEvent(new CustomEvent('cart-updated'));
-    }).catch(function(){
-        if (window.showToast) window.showToast('حدث خطأ، حاولي مرة أخرى');
-    });
-}
-
-// Skeleton reveal and Load More
-document.addEventListener('DOMContentLoaded', function() {
-    const skeleton = document.getElementById('skeleton-grid');
-    const grid = document.getElementById('products-grid');
-    if (skeleton && grid) {
-        // Hide skeleton and show real grid with fade
-        requestAnimationFrame(function() {
-            skeleton.style.display = 'none';
-            grid.style.opacity = '1';
-        });
-    }
-
-    const loadMoreBtn = document.getElementById('load-more-btn');
-    if (loadMoreBtn && grid) {
-        const loadMoreSpinner = document.getElementById('load-more-spinner');
-        const loadMoreContainer = document.getElementById('load-more-container');
-
-        loadMoreBtn.addEventListener('click', function() {
-            const nextPage = loadMoreBtn.getAttribute('data-next-page');
-            if (!nextPage) return;
-
-            const url = new URL(window.location.href);
-            url.searchParams.set('page', nextPage);
-
-            // UI feedback
-            loadMoreSpinner.classList.remove('hidden');
-            loadMoreBtn.disabled = true;
-
-            fetch(url.toString(), {
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            })
-            .then(response => response.text())
-            .then(html => {
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(html, 'text/html');
-                const newGrid = doc.getElementById('products-grid');
-                
-                if (newGrid) {
-                    Array.from(newGrid.children).forEach(card => {
-                        grid.appendChild(card);
-                    });
-                }
-
-                const newContainer = doc.getElementById('load-more-container');
-                if (newContainer) {
-                    const newBtn = newContainer.querySelector('#load-more-btn');
-                    if (newBtn) {
-                        loadMoreBtn.setAttribute('data-next-page', newBtn.getAttribute('data-next-page'));
-                        loadMoreBtn.disabled = false;
-                    } else {
-                        loadMoreContainer.remove();
-                    }
+        fetch(url.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.text(); })
+            .then(function (html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                var newGrid = doc.getElementById('products-grid');
+                if (newGrid) Array.from(newGrid.children).forEach(function (card) { grid.appendChild(card); });
+                var nextBtn = doc.getElementById('load-more-btn');
+                var nextProgress = doc.getElementById('load-more-progress');
+                if (nextBtn) {
+                    btn.setAttribute('data-next-page', nextBtn.getAttribute('data-next-page'));
+                    btn.disabled = false;
+                    if (progress && nextProgress) progress.textContent = nextProgress.textContent;
                 } else {
-                    loadMoreContainer.remove();
+                    container.remove();
                 }
             })
-            .catch(err => {
-                console.error('Error loading more products:', err);
-                loadMoreBtn.disabled = false;
-            })
-            .finally(() => {
-                loadMoreSpinner.classList.add('hidden');
-            });
-        });
-    }
+            .catch(function () { btn.disabled = false; })
+            .finally(function () { spinner.classList.add('hidden'); });
+    });
 });
 </script>
 @endpush
-@endsection

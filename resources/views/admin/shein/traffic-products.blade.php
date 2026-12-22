@@ -17,8 +17,19 @@
                 </div>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-bold">
-                    <i class="fas fa-box"></i> <span id="product-count">{{ $totalProducts }}</span> منتج
+                <div class="flex flex-col gap-1 w-48 shrink-0">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-gray-700">
+                            <i class="fas fa-box text-primary-600"></i>
+                            <span id="product-count">{{ $totalProducts }}</span>/{{ $trafficLimit }} منتج
+                        </span>
+                    </div>
+                    <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div id="traffic-progress" class="bg-primary-500 h-full rounded-full transition-all duration-500" style="width: {{ min(100, ($totalProducts / $trafficLimit) * 100) }}%"></div>
+                    </div>
+                </div>
+                <span id="limit-message" class="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold {{ $reachedLimit ? '' : 'hidden' }}">
+                    تم الوصول لـ {{ $trafficLimit }} منتج
                 </span>
                 <button id="btn-refresh" onclick="refreshProducts()" class="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-bold hover:bg-blue-200 transition">
                     <i class="fas fa-sync-alt" id="refresh-icon"></i> تحديث
@@ -36,35 +47,34 @@
         {{-- Bulk Import Action Bar --}}
         <div x-show="selectedCount > 0" 
              x-transition
-             class="mt-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg p-4 shadow-lg">
+             class="mt-4 bg-gradient-to-r from-primary-500 to-primary-700 text-white rounded-xl p-4 shadow-md border border-white/10">
             <div class="flex items-center justify-between flex-wrap gap-3">
                 <div class="flex items-center gap-3">
                     <i class="fas fa-check-circle text-xl"></i>
                     <span class="font-bold text-lg">
                         <span x-text="selectedCount"></span> منتج محدد
                     </span>
-                    <span class="text-sm bg-white/20 px-2 py-1 rounded" x-show="bulkCategoryId">
+                    <span class="text-sm bg-white/20 px-2 py-1 rounded" x-show="bulkCategoryId && bulkCategoryId !== 'auto'">
                         سيتم استيرادهم إلى تصنيف به <span x-text="categoryProductCounts[bulkCategoryId] ?? 0"></span> منتج حالياً
+                    </span>
+                    <span class="text-sm bg-white/20 px-2 py-1 rounded" x-show="bulkCategoryId === 'auto'">
+                        سيتم تحديد الفئة تلقائيًا لكل منتج
                     </span>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                     <div class="flex items-center gap-2 bg-white/20 rounded-lg px-3 py-2 flex-1 min-w-[200px]">
                         <label class="text-sm whitespace-nowrap">التصنيف:</label>
                         <select x-model="bulkCategoryId" @change="updateCategoryInfo()" class="bg-white text-gray-900 px-3 py-1 rounded text-sm focus:ring-2 focus:ring-white w-full">
+                            <option value="auto">تحديد تلقائي لكل منتج</option>
                             @foreach($categories as $cat)
                             <option value="{{ $cat->id }}" x-text="getCategoryOptionText({{ $cat->id }}, '{{ $cat->name_ar }}')">{{ $cat->name_ar }}</option>
                             @endforeach
                         </select>
                     </div>
                     <button @click="bulkImport()" :disabled="importing" 
-                            class="px-4 py-2 bg-white text-purple-600 rounded-lg font-bold hover:bg-purple-50 transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap">
+                            class="px-4 py-2 bg-white text-primary-700 rounded-lg font-bold hover:bg-primary-50 transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap">
                         <i class="fas fa-download" :class="{'fa-spin': importing}"></i>
                         <span x-text="importing ? 'جاري...' : 'استيراد'"></span>
-                    </button>
-                    <button @click="resyncVariants()" :disabled="resyncing" 
-                            class="px-4 py-2 bg-white/20 hover:bg-white/30 text-white rounded-lg font-bold transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap">
-                        <i class="fas fa-sync" :class="{'fa-spin': resyncing}"></i>
-                        <span x-text="resyncing ? 'جاري...' : 'تحديث المقاسات'"></span>
                     </button>
                     <button @click="clearSelection()" class="px-3 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition whitespace-nowrap">
                         <i class="fas fa-times"></i> إلغاء
@@ -174,6 +184,13 @@
     <div id="products-grid" x-data="{}" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
         @foreach($paginator->items() as $product)
         @php
+            // EGP price (what the user actually sees) — computed early so the
+            // filter data-attributes use the same value shown on the card.
+            $rawPrice  = (float)($product['sale_price'] ?? $product['price'] ?? 0);
+            $rawRetail = (float)($product['retail_price'] ?? 0);
+            $egpPrice  = $rawPrice * $egpRate * (1 + $markupPercentage / 100);
+            $egpRetail = $rawRetail * $egpRate * (1 + $markupPercentage / 100);
+
             // Find mapped local category ID using scoring system
             $mappedCategoryId = '';
             $sheinCat = mb_strtolower($product['category'] ?? '');
@@ -195,21 +212,30 @@
                 $mappedCategoryId = array_key_first($scores);
             }
         @endphp
-        <div class="bg-white rounded-lg shadow border border-gray-100 overflow-hidden hover:shadow-lg transition group product-card"
+        <div class="bg-white rounded-lg shadow border border-gray-100 overflow-hidden hover:shadow-lg transition group product-card flex flex-col h-full"
              data-product-name="{{ strtolower($product['name'] ?? '') }}"
              data-product-category="{{ $product['category'] ?? '' }}"
              data-product-local-category="{{ $mappedCategoryId }}"
              data-product-price="{{ floatval($product['sale_price'] ?? $product['price'] ?? 0) }}"
+             data-product-egp-price="{{ number_format($egpPrice, 2, '.', '') }}"
              data-product-retail="{{ floatval($product['retail_price'] ?? 0) }}"
+             data-product-egp-retail="{{ number_format($egpRetail, 2, '.', '') }}"
              data-product-discount="{{ (floatval($product['retail_price'] ?? 0) > floatval($product['sale_price'] ?? $product['price'] ?? 0) && floatval($product['retail_price'] ?? 0) > 0) ? 'yes' : 'no' }}"
              data-goods-id="{{ $product['goods_id'] }}">
             <div class="relative">
                 {{-- Selection Checkbox --}}
-                <div class="absolute top-2 right-2 z-20">
+                <div class="absolute top-2 right-2 z-30">
                     <input type="checkbox" 
-                           class="product-select-checkbox w-5 h-5 rounded border-2 border-white shadow bg-white text-purple-600 focus:ring-2 focus:ring-purple-500 cursor-pointer"
+                           class="product-select-checkbox w-5 h-5 rounded border-2 border-white shadow bg-white checked:bg-primary-600 checked:border-primary-600 text-primary-600 focus:ring-2 focus:ring-primary-500 cursor-pointer"
                            data-goods-id="{{ $product['goods_id'] }}"
                            @change="window.dispatchEvent(new CustomEvent('product-selected', { detail: { goodsId: '{{ $product['goods_id'] }}', checked: $event.target.checked } }))">
+                </div>
+                {{-- Selected overlay --}}
+                <div class="selected-overlay absolute inset-0 z-10 flex items-center justify-center opacity-0 transition-opacity pointer-events-none"
+                     data-goods-id="{{ $product['goods_id'] }}">
+                    <div class="w-14 h-14 rounded-full bg-primary-500/90 text-white flex items-center justify-center shadow-lg">
+                        <i class="fas fa-check text-2xl"></i>
+                    </div>
                 </div>
                 @if(!empty($product['main_image']))
                 <img src="{{ $product['main_image'] }}"
@@ -221,11 +247,11 @@
                     <i class="fas fa-image text-gray-300 text-3xl"></i>
                 </div>
                 @endif
-                <div class="absolute top-2 left-2 bg-black/60 text-white text-xs px-2 py-1 rounded">
+                <div class="absolute top-2 left-2 z-20 bg-black/60 text-white text-xs px-2 py-1 rounded">
                     #{{ $product['goods_id'] }}
                 </div>
                 @if(!empty($product['colors']) || !empty($product['sizes_with_stock']))
-                <div class="absolute bottom-2 left-2 flex gap-1">
+                <div class="absolute bottom-2 left-2 z-20 flex gap-1">
                     @if(!empty($product['colors']))
                     <span class="bg-purple-600 text-white text-[10px] px-1.5 py-0.5 rounded-full">
                         <i class="fas fa-palette"></i> {{ count($product['colors']) }}
@@ -248,8 +274,8 @@
                 </div>
                 @endif
             </div>
-            <div class="p-2 sm:p-3">
-                <h3 class="font-medium text-xs sm:text-sm mb-1 line-clamp-2" title="{{ $product['name'] }}">
+            <div class="p-2 sm:p-3 flex flex-col flex-1">
+                <h3 class="font-medium text-xs sm:text-sm mb-1 line-clamp-2 min-h-[2.5rem]" title="{{ $product['name'] }}">
                     {{ $product['name'] }}
                 </h3>
 
@@ -299,7 +325,7 @@
                     <i class="fas fa-folder"></i> {{ $product['category'] }}
                 </div>
                 @endif
-                <div class="flex gap-1">
+                <div class="flex gap-1 mt-auto pt-2">
                     @if(!empty($product['url']))
                     <a href="{{ $product['url'] }}" target="_blank" class="flex-1 text-center px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs hover:bg-gray-200 transition">
                         <i class="fas fa-external-link-alt"></i> SHEIN
@@ -447,6 +473,7 @@
                             <div>
                                 <label class="text-xs text-gray-600 block mb-1">اختر التصنيف:</label>
                                 <select id="qv-import-category" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                                    <option value="auto">تحديد تلقائي</option>
                                     @foreach($categories as $cat)
                                     <option value="{{ $cat->id }}">{{ $cat->name_ar }}</option>
                                     @endforeach
@@ -652,24 +679,39 @@ function openQuickView(goodsId) {
                 sizesContainer.appendChild(stockBadge);
             }
             
+            const sizesWithPrices = product.sizes_with_prices || {};
+            const formatMoney = (n) => n.toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const computeEgp = (sar) => sar * egpRate * (1 + markupPercentage / 100);
+
             product.sizes.forEach(s => {
                 const chip = document.createElement('span');
+                chip.className = 'inline-flex flex-col items-center px-3 py-1 rounded-full text-xs font-medium leading-tight';
                 const stock = sizesWithStock[s];
+                const sizePriceInfo = sizesWithPrices[s] || {};
+                const rawPrice = parseFloat(sizePriceInfo.sale_price || product.sale_price || product.price || 0);
+                const egpPrice = computeEgp(rawPrice);
+
+                let baseClass, stockText, priceText = '';
                 if (stock !== undefined) {
                     if (stock === 0) {
-                        chip.className = 'px-3 py-1 bg-red-100 text-red-500 line-through rounded-full text-xs font-medium';
-                        chip.textContent = s + ' (نفذ)';
+                        baseClass = 'bg-red-100 text-red-500';
+                        stockText = 'نفذ';
                     } else if (stock <= 5) {
-                        chip.className = 'px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium';
-                        chip.textContent = s + ' (' + stock + ' متبقي)';
+                        baseClass = 'bg-orange-100 text-orange-700';
+                        stockText = stock + ' متبقي';
                     } else {
-                        chip.className = 'px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium';
-                        chip.textContent = s + ' (' + stock + ')';
+                        baseClass = 'bg-green-100 text-green-700';
+                        stockText = stock;
                     }
                 } else {
-                    chip.className = 'px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium';
-                    chip.textContent = s;
+                    baseClass = 'bg-blue-100 text-blue-700';
+                    stockText = '';
                 }
+                if (rawPrice > 0) {
+                    priceText = '<span class="opacity-90">' + formatMoney(rawPrice) + ' ' + (product.currency || 'SAR') + ' / ' + formatMoney(egpPrice) + ' EGP</span>';
+                }
+                chip.className += ' ' + baseClass;
+                chip.innerHTML = '<span class="font-medium">' + s + (stockText ? ' (' + stockText + ')' : '') + '</span>' + (priceText ? '<span class="text-[10px]">' + priceText + '</span>' : '');
                 sizesContainer.appendChild(chip);
             });
         }
@@ -696,13 +738,13 @@ function openQuickView(goodsId) {
     if (product.category) {
         catSection.classList.remove('hidden');
         let catText = product.category;
-        if (product.local_category_id) {
-            const select = document.getElementById('qv-import-category');
-            if (select) select.value = product.local_category_id;
-            const selectedOption = select && select.options[select.selectedIndex];
-            if (selectedOption) {
-                catText += ' ← <span class="text-green-600 font-bold">' + selectedOption.text + '</span>';
-            }
+        const select = document.getElementById('qv-import-category');
+        if (select) {
+            select.value = product.local_category_id || 'auto';
+        }
+        const selectedOption = select && select.options[select.selectedIndex];
+        if (selectedOption) {
+            catText += ' ← <span class="text-green-600 font-bold">' + selectedOption.text + '</span>';
         }
         document.getElementById('qv-category').innerHTML = catText;
     } else {
@@ -814,31 +856,47 @@ function refreshProducts() {
     window.location.href = url.toString();
 }
 
-// Auto-refresh: check for new products every 30 seconds (only if modal is closed)
+// Auto-refresh: use the server-side extraction cache and avoid rebuilding the
+// last 500 traffic entries on every poll.
 let autoRefreshTimer = null;
+let lastProductCount = parseInt(document.getElementById('product-count').textContent) || 0;
 function startAutoRefresh() {
     if (autoRefreshTimer) clearInterval(autoRefreshTimer);
     autoRefreshTimer = setInterval(function() {
+        if (document.hidden) return;
         const modal = document.getElementById('quick-view-modal');
         if (modal.classList.contains('hidden')) {
-            // Silently check for new products via fetch
-            fetch(window.location.pathname + '?_count=1&_t=' + Date.now(), {
+            // Use lightweight JSON endpoint instead of full HTML to reduce server load
+            fetch(window.location.pathname + '?live=1', {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             })
-            .then(res => res.text())
-            .then(html => {
-                const match = html.match(/id="product-count"[^>]*>(\d+)/);
-                if (match) {
-                    const newCount = parseInt(match[1]);
-                    const currentCount = parseInt(document.getElementById('product-count').textContent);
-                    if (newCount !== currentCount) {
-                        document.getElementById('product-count').textContent = newCount;
-                        // Show a subtle notification
-                        const btn = document.getElementById('btn-refresh');
-                        btn.classList.add('animate-pulse', 'bg-yellow-100', 'text-yellow-700');
-                        btn.title = 'يوجد منتجات جديدة! اضغط للتحديث';
-                    }
+            .then(res => res.json())
+            .then(data => {
+                const newCount = data.total || 0;
+                const limit = data.limit || 100;
+                const reached = data.reached_limit || newCount >= limit;
+
+                const countEl = document.getElementById('product-count');
+                if (countEl) countEl.textContent = newCount;
+
+                const progressEl = document.getElementById('traffic-progress');
+                if (progressEl) {
+                    progressEl.style.width = Math.min(100, (newCount / limit) * 100) + '%';
                 }
+
+                const limitMessage = document.getElementById('limit-message');
+                if (limitMessage) {
+                    if (reached) limitMessage.classList.remove('hidden');
+                    else limitMessage.classList.add('hidden');
+                }
+
+                if (newCount !== lastProductCount) {
+                    // Show a subtle notification
+                    const btn = document.getElementById('btn-refresh');
+                    btn.classList.add('animate-pulse', 'bg-yellow-100', 'text-yellow-700');
+                    btn.title = 'يوجد منتجات جديدة! اضغط للتحديث';
+                }
+                lastProductCount = newCount;
             })
             .catch(() => {});
         }
@@ -851,7 +909,7 @@ function bulkImportData() {
     return {
         selectedProducts: new Set(),
         selectedCount: 0,
-        bulkCategoryId: {{ $categories->first()->id ?? 0 }},
+        bulkCategoryId: 'auto',
         importing: false,
         importedCount: 0,
         importProgress: 0,
@@ -873,6 +931,7 @@ function bulkImportData() {
                 }
                 this.selectedCount = this.selectedProducts.size;
                 this.updateSelectedPerCategory();
+                this.updateProductCardVisual(e.detail.goodsId, e.detail.checked);
             });
             
             // Listen for toggle all event
@@ -888,6 +947,7 @@ function bulkImportData() {
                         } else {
                             this.selectedProducts.delete(goodsId);
                         }
+                        this.updateProductCardVisual(goodsId, e.detail);
                     }
                 });
                 this.selectedCount = this.selectedProducts.size;
@@ -902,8 +962,8 @@ function bulkImportData() {
             this.selectedProducts.forEach(goodsId => {
                 const product = productsData[goodsId];
                 if (product) {
-                    // Map SHEIN category + product name to local category using scoring
-                    const localCategoryId = this.findLocalCategoryId(product.category, product.name);
+                    // Prefer the PHP-computed local category; fall back to keyword matching
+                    const localCategoryId = product.local_category_id || this.findLocalCategoryId(product.category, product.name);
                     if (localCategoryId) {
                         if (!this.selectedProductsPerCategory[localCategoryId]) {
                             this.selectedProductsPerCategory[localCategoryId] = 0;
@@ -914,6 +974,28 @@ function bulkImportData() {
             });
         },
         
+        updateProductCardVisual(goodsId, selected) {
+            const card = document.querySelector(`.product-card[data-goods-id="${goodsId}"]`);
+            if (!card) return;
+            const cb = card.querySelector('.product-select-checkbox');
+            if (cb) cb.checked = selected;
+            const overlay = card.querySelector('.selected-overlay');
+            if (overlay) {
+                if (selected) {
+                    overlay.classList.remove('opacity-0');
+                    overlay.classList.add('opacity-100');
+                } else {
+                    overlay.classList.remove('opacity-100');
+                    overlay.classList.add('opacity-0');
+                }
+            }
+            if (selected) {
+                card.classList.add('ring-2', 'ring-primary-500', 'ring-offset-2');
+            } else {
+                card.classList.remove('ring-2', 'ring-primary-500', 'ring-offset-2');
+            }
+        },
+        
         findLocalCategoryId(sheinCategory, productName) {
             if (!sheinCategory && !productName) return null;
             
@@ -922,7 +1004,11 @@ function bulkImportData() {
             
             for (const [keyword, categoryId] of Object.entries(this.categoryMapping)) {
                 const kw = keyword.trim().toLowerCase();
-                if (kw !== '' && searchText.includes(kw)) {
+                if (kw === '') continue;
+                // Word-boundary match to avoid short keywords matching inside words (e.g. 'ring' in 'Spring')
+                const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const regex = new RegExp('\\b' + escaped + '\\b', 'iu');
+                if (regex.test(searchText)) {
                     const score = kw.length;
                     if (!scores[categoryId] || scores[categoryId] < score) {
                         scores[categoryId] = score;
@@ -1032,7 +1118,10 @@ function bulkImportData() {
             this.importedCount = 0;
             this.importProgress = 0;
             this.selectedProductsPerCategory = {};
-            document.querySelectorAll('.product-select-checkbox').forEach(cb => cb.checked = false);
+            document.querySelectorAll('.product-select-checkbox').forEach(cb => {
+                cb.checked = false;
+                this.updateProductCardVisual(cb.dataset.goodsId, false);
+            });
         },
         
         async resyncVariants() {
@@ -1100,27 +1189,28 @@ function filtersData() {
         },
         
         applyFilters() {
-            const cards = document.querySelectorAll('.product-card');
+            const grid = document.getElementById('products-grid');
+            const cards = Array.from(grid.querySelectorAll('.product-card'));
             let visible = 0;
             const productsArray = [];
-            
-            cards.forEach(card => {
+
+            cards.forEach((card, index) => {
                 const name = card.dataset.productName || '';
                 const category = card.dataset.productLocalCategory || '';
-                const price = parseFloat(card.dataset.productPrice || 0);
-                const retail = parseFloat(card.dataset.productRetail || 0);
+                // Filter by the EGP price actually shown to the user.
+                const price = parseFloat(card.dataset.productEgpPrice || 0);
+                const retail = parseFloat(card.dataset.productEgpRetail || 0);
                 const hasDiscount = card.dataset.productDiscount || 'no';
                 const goodsId = card.dataset.goodsId;
-                
-                // Apply filters
+
                 let show = true;
-                
+
                 // Search filter
                 if (this.filters.search && !name.includes(this.filters.search.toLowerCase())) {
                     show = false;
                 }
-                
-                // Category filter
+
+                // Category filter (local mapped category)
                 if (this.filters.category) {
                     if (this.filters.category === 'unmapped') {
                         if (category !== '') {
@@ -1130,15 +1220,15 @@ function filtersData() {
                         show = false;
                     }
                 }
-                
-                // Price filter
+
+                // Price filter (EGP)
                 if (this.filters.minPrice && price < this.filters.minPrice) {
                     show = false;
                 }
                 if (this.filters.maxPrice && price > this.filters.maxPrice) {
                     show = false;
                 }
-                
+
                 // Discount filter
                 if (this.filters.hasDiscount === 'yes' && hasDiscount !== 'yes') {
                     show = false;
@@ -1146,13 +1236,13 @@ function filtersData() {
                 if (this.filters.hasDiscount === 'no' && hasDiscount === 'yes') {
                     show = false;
                 }
-                
+
                 if (show) {
                     visible++;
-                    productsArray.push({ card, name, category, price, retail, hasDiscount, goodsId });
+                    productsArray.push({ card, name, category, price, retail, hasDiscount, goodsId, order: index });
                 }
             });
-            
+
             // Apply sorting
             productsArray.sort((a, b) => {
                 switch (this.filters.sortBy) {
@@ -1168,19 +1258,19 @@ function filtersData() {
                         return a.name.localeCompare(b.name, 'ar');
                     case 'newest':
                     default:
-                        return 0; // Keep original order
+                        // Preserve the original server-rendered order.
+                        return a.order - b.order;
                 }
             });
-            
+
             // Show/hide and reorder cards
-            const grid = document.getElementById('products-grid');
             cards.forEach(card => card.style.display = 'none');
-            
-            productsArray.forEach((item, index) => {
+
+            productsArray.forEach(item => {
                 item.card.style.display = '';
                 grid.appendChild(item.card); // Re-append to reorder
             });
-            
+
             this.filteredCount = visible;
         },
         

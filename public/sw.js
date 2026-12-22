@@ -1,15 +1,18 @@
-const CACHE = 'stylemasr-v5';
-const STATIC_CACHE = 'stylemasr-static-v5';
-const IMMUTABLE_CACHE = 'stylemasr-immutable-v5';
+const CACHE = 'stylemasr-v10';
+const STATIC_CACHE = 'stylemasr-static-v8';
+const IMMUTABLE_CACHE = 'stylemasr-immutable-v7';
 
 const PRECACHE_URLS = [
   '/',
   '/products',
   '/manifest.json',
+  '/pwa-manifest.json',
   '/offline.html',
   '/images/icon-192x192.png',
   '/images/icon-384x384.png',
-  '/images/icon-512x512.png'
+  '/images/icon-512x512.png',
+  '/images/app-icon-192.png',
+  '/images/app-icon-512.png'
 ];
 
 const CDN_CACHE = [
@@ -56,6 +59,18 @@ self.addEventListener('fetch', event => {
   // Skip non-GET and unsupported schemes (e.g. chrome-extension://)
   if (req.method !== 'GET') return;
   if (!url.protocol.startsWith('http')) return;
+
+  // Never cache authenticated/admin pages. HTML can contain user-specific
+  // names, cart counts, orders, and dashboard data.
+  if (url.pathname.startsWith('/control-style') ||
+      url.pathname.startsWith('/profile') ||
+      url.pathname.startsWith('/orders') ||
+      url.pathname.startsWith('/checkout') ||
+      url.pathname.startsWith('/cart') ||
+      url.pathname.startsWith('/wishlist')) {
+    event.respondWith(fetch(req));
+    return;
+  }
 
   // CDN resources: cache-first (immutable), only cache OK responses
   if (CDN_CACHE.some(domain => url.hostname.includes(domain))) {

@@ -2,6 +2,8 @@
 
 @section('title', __('messages.checkout.success_title') . ' - Style Masr')
 
+@section('body_bg', 'bg-ivory')
+
 @section('content')
 <div class="container mx-auto px-4 py-12 max-w-3xl">
 
@@ -12,16 +14,24 @@
         </div>
         <h1 class="text-3xl font-bold text-gray-900 mb-2">{{ __('messages.checkout.success_title') }}</h1>
         <p class="text-gray-500 text-lg">{{ __('messages.checkout.success_message_customer') }}</p>
-        <div class="mt-4 inline-flex items-center gap-2 bg-primary-50 border border-primary-200 text-primary-700 px-5 py-2.5 rounded-full font-semibold">
+        <div class="mt-4 inline-flex items-center gap-2 bg-ivory border border-line-strong text-ink px-5 py-2.5 rounded-full font-semibold">
             <i class="fas fa-hashtag text-sm"></i>
-            رقم الطلب: {{ $order->order_number }}
+            {{ __('messages.ui.order_no') }}: {{ $order->order_number }}
         </div>
     </div>
+
+    @if($order->payment_method !== 'cod' && $order->payment_status !== 'paid')
+    <div class="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-sm text-sm text-yellow-900" role="alert">
+        {{ $order->payment_status === 'failed' ? __('messages.ui.pay_failed_order') : __('messages.ui.pay_waiting') }}
+    </div>
+    @endif
+
+    @include('partials.set-password')
 
     {{-- Order Details Card --}}
     <div class="card p-6 mb-6">
         <h2 class="text-lg font-bold text-gray-800 mb-5 pb-4 border-b border-gray-100 flex items-center gap-2">
-            <i class="fas fa-receipt text-primary-500"></i>
+            <i class="fas fa-receipt text-ink"></i>
             {{ __('messages.orders.order_details') }}
         </h2>
 
@@ -31,35 +41,35 @@
             <div class="flex items-center gap-4 py-2 border-b border-gray-50 last:border-0">
                 <div class="flex-1 min-w-0">
                     <p class="font-semibold text-gray-800 text-sm">{{ $item->product_name }}</p>
-                    @if($item->variant_details)
-                    <p class="text-xs text-gray-500 mt-0.5">{{ is_array($item->variant_details) ? implode(' / ', $item->variant_details) : $item->variant_details }}</p>
+                    @if($item->variant_label)
+                    <p class="text-xs text-gray-500 mt-0.5">{{ $item->variant_label }}</p>
                     @endif
-                    <p class="text-xs text-gray-400">{{ __('messages.cart.quantity') }}: {{ $item->quantity }}</p>
+                    <p class="text-xs text-muted-300">{{ __('messages.cart.quantity') }}: {{ $item->quantity }}</p>
                 </div>
-                <p class="font-bold text-gray-800 text-sm flex-shrink-0">{{ number_format($item->subtotal) }} ج.م</p>
+                <p class="font-bold text-gray-800 text-sm flex-shrink-0">{{ money($item->subtotal) }}</p>
             </div>
             @endforeach
         </div>
 
         {{-- Totals --}}
-        <div class="space-y-2 text-sm bg-gray-50 rounded-xl p-4">
+        <div class="space-y-2 text-sm bg-gray-50 rounded-sm p-4">
             <div class="flex justify-between text-gray-600">
                 <span>{{ __('messages.cart.subtotal') }}</span>
-                <span>{{ number_format($order->subtotal) }} ج.م</span>
+                <span>{{ money($order->subtotal) }}</span>
             </div>
             @if($order->discount > 0)
             <div class="flex justify-between text-green-600">
                 <span>{{ __('messages.cart.discount') }} @if($order->discount_code)<span class="text-xs bg-green-100 px-1.5 py-0.5 rounded font-mono mr-1">{{ $order->discount_code }}</span>@endif</span>
-                <span>- {{ number_format($order->discount) }} ج.م</span>
+                <span>- {{ money($order->discount) }}</span>
             </div>
             @endif
             <div class="flex justify-between text-gray-600">
                 <span>{{ __('messages.cart.shipping') }}</span>
-                <span>{{ number_format($order->shipping_cost) }} ج.م</span>
+                <span>{{ money($order->shipping_cost) }}</span>
             </div>
             <div class="flex justify-between font-bold text-gray-900 text-base pt-2 border-t border-gray-200">
                 <span>{{ __('messages.checkout.total_paid') }}</span>
-                <span class="text-primary-600 text-lg">{{ number_format($order->total) }} ج.م</span>
+                <span class="text-ink text-lg">{{ money($order->total) }}</span>
             </div>
         </div>
     </div>
@@ -70,51 +80,51 @@
         {{-- Shipping Address --}}
         <div class="card p-5">
             <h3 class="font-semibold text-gray-800 mb-3 flex items-center gap-2 text-sm">
-                <i class="fas fa-map-marker-alt text-primary-500"></i>
-                عنوان {{ __('messages.cart.shipping') }}
+                <i class="fas fa-map-marker-alt text-ink"></i>
+                {{ __('messages.ui.ship_address') }}
             </h3>
-            <div class="text-sm text-gray-600 space-y-1" dir="rtl">
+            <div class="text-sm text-gray-600 space-y-1">
                 <p class="font-semibold text-gray-800">{{ $order->first_name }} {{ $order->last_name }}</p>
                 <p>{{ $order->phone }}</p>
-                <p>{{ $order->street_address }}{{ $order->building_number ? '، مبنى ' . $order->building_number : '' }}{{ $order->floor_number ? '، طابق ' . $order->floor_number : '' }}</p>
-                <p>{{ $order->area }}، {{ $order->city }}، {{ $order->governorate }}</p>
+                <p>{{ $order->street_address }}{{ $order->building_number ? ', ' . __('messages.ui.building_n') . ' ' . $order->building_number : '' }}{{ $order->floor_number ? ', ' . __('messages.ui.floor_n') . ' ' . $order->floor_number : '' }}</p>
+                <p>{{ $order->area }}, {{ $order->city }}, {{ $order->governorate }}</p>
             </div>
         </div>
 
         {{-- Payment & Delivery --}}
         <div class="card p-5">
             <h3 class="font-semibold text-gray-800 mb-3 flex items-center gap-2 text-sm">
-                <i class="fas fa-credit-card text-primary-500"></i>
+                <i class="fas fa-credit-card text-ink"></i>
                 {{ __('messages.checkout.payment_delivery') }}
             </h3>
             <div class="text-sm text-gray-600 space-y-2">
                 <div class="flex items-center gap-2">
-                    <i class="fas fa-wallet text-gray-400 text-xs w-4"></i>
+                    <i class="fas fa-wallet text-muted-300 text-xs w-4"></i>
                     <span>
                         @php
                             $paymentLabels = [
-                                'cod' => 'الدفع عند الاستلام',
-                                'paymob' => 'Paymob - بطاقة ائتمان',
-                                'fawry' => 'فوري',
-                                'card' => 'محفظة إلكترونية',
+                                'cod' => __('messages.ui.cod'),
+                                'paymob' => __('messages.ui.pay_paymob'),
+                                'fawry' => __('messages.ui.fawry'),
+                                'card' => __('messages.ui.wallet'),
                             ];
                         @endphp
                         {{ $paymentLabels[$order->payment_method] ?? $order->payment_method }}
                     </span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <i class="fas fa-truck text-gray-400 text-xs w-4"></i>
+                    <i class="fas fa-truck text-muted-300 text-xs w-4"></i>
                     <span>
                         @php
                             $cairoGovs = ['القاهرة', 'الجيزة', 'القليوبية'];
-                            $deliveryTime = in_array($order->governorate, $cairoGovs) ? '2 – 3 أيام عمل' : '3 – 5 أيام عمل';
+                            $deliveryTime = in_array($order->governorate, $cairoGovs) ? '2-3' : '3-5';
                         @endphp
-                        التوصيل خلال {{ $deliveryTime }}
+                        {{ __('messages.ui.delivery_in', ['days' => $deliveryTime]) }}
                     </span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <i class="fas fa-info-circle text-primary-400 text-xs w-4"></i>
-                    <span class="text-xs text-gray-400">ستصلك رسالة تأكيد على هاتفك</span>
+                    <i class="fas fa-info-circle text-ink text-xs w-4"></i>
+                    <span class="text-xs text-muted-300">{{ __('messages.ui.confirm_sms') }}</span>
                 </div>
             </div>
         </div>
@@ -124,7 +134,7 @@
     @if($order->customer_notes)
     <div class="card p-5 mb-6">
         <h3 class="font-semibold text-gray-800 mb-2 flex items-center gap-2 text-sm">
-            <i class="fas fa-sticky-note text-primary-500"></i>
+            <i class="fas fa-sticky-note text-ink"></i>
             {{ __('messages.orders.customer_notes') }}
         </h3>
         <p class="text-sm text-gray-600">{{ $order->customer_notes }}</p>
@@ -146,17 +156,17 @@
     </div>
 
     {{-- Trust Strip --}}
-    <div class="mt-10 flex items-center justify-center gap-6 text-xs text-gray-400">
+    <div class="mt-10 flex items-center justify-center gap-6 text-xs text-muted-300">
         <span class="flex items-center gap-1.5">
             <i class="fas fa-shield-alt text-green-500"></i>
-            دفع آمن
+            {{ __('messages.ui.secure_payment') }}
         </span>
         <span class="flex items-center gap-1.5">
             <i class="fas fa-undo text-blue-500"></i>
             {{ __('messages.product.easy_returns') }}
         </span>
         <span class="flex items-center gap-1.5">
-            <i class="fas fa-headset text-primary-500"></i>
+            <i class="fas fa-headset text-ink"></i>
             {{ __('messages.home.support') }}
         </span>
     </div>

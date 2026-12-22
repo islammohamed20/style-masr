@@ -14,7 +14,7 @@ class SheinLiveController extends Controller
      * Get product details for a SHEIN Hybrid product.
      * Serves from extra_data JSON column (stored during import).
      *
-     * GET /api/shein-live/{product}
+     * GET /api/live-product/{product}
      */
     public function show(Request $request, $productId)
     {
@@ -34,7 +34,7 @@ class SheinLiveController extends Controller
                 'error' => 'No extra data available for this product',
                 'product' => [
                     'name' => $product->name_ar,
-                    'sku' => $product->sku,
+                    'sku' => $product->public_sku,
                     'price' => (float) $product->price,
                 ],
             ], 404);
@@ -49,14 +49,16 @@ class SheinLiveController extends Controller
         }
 
         $details = [
-            'goods_id'     => $product->shein_goods_id ?? '',
             'name'         => $product->name_ar ?? '',
             'main_image'   => $product->primaryImage ? asset('storage/' . $product->primaryImage->image_path) : null,
             'images'       => $extraData['all_images'] ?? [],
             'colors'       => $colors,
             'color_images' => $colorImages,
-            'sizes'        => $extraData['sizes'] ?? [],
-            'description'  => $extraData['description'] ?? null,
+            // Only expose sizes that were really fetched from SHEIN (BrightData).
+            // Guessed/default sizes (no sizes_fetched flag) are NOT shown, so the
+            // product page keeps displaying "جاري تحميل المقاسات من SHEIN".
+            'sizes'        => !empty($extraData['sizes_fetched']) ? ($extraData['sizes'] ?? []) : [],
+            'description'  => \App\Support\SupplierText::clean($extraData['description'] ?? null),
             'in_stock'     => true,
             'fetched_at'   => now()->toIso8601String(),
         ];
@@ -65,7 +67,7 @@ class SheinLiveController extends Controller
             'product' => [
                 'id'    => $product->id,
                 'name'  => $product->name_ar,
-                'sku'   => $product->sku,
+                'sku'   => $product->public_sku,
                 'price' => (float) $product->price,
                 'sale_price' => $product->sale_price ? (float) $product->sale_price : null,
                 'image' => $product->primaryImage ? asset('storage/' . $product->primaryImage->image_path) : null,

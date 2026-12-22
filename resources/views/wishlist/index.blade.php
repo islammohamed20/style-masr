@@ -20,7 +20,7 @@
         @if(!$wishlists->isEmpty())
         <div class="flex items-center gap-2">
             <button id="add-all-btn" type="button"
-                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition active:scale-95"
+                    class="inline-flex items-center gap-2 rounded-sm px-4 py-2.5 text-sm font-semibold text-paper transition active:scale-95"
                     style="background:var(--gold);"
                     onclick="addAllToCart()">
                     <i class="fas fa-shopping-bag text-xs"></i>
@@ -39,7 +39,7 @@
         <p class="mb-1 text-lg font-bold" style="color:var(--text-primary);">{{ __('messages.wishlist.title') }} فارغة</p>
         <p class="mb-6 max-w-sm text-sm">أضيفي منتجاتك المفضلة هنا لتجديها بسهولة لاحقاً وتتبعي أسعارها.</p>
         <a href="{{ route('products.index') }}"
-           class="rounded-lg px-6 py-3 font-semibold text-white transition active:scale-95"
+           class="rounded-sm px-6 py-3 font-semibold text-paper transition active:scale-95"
            style="background:var(--black-primary);">
             {{ __('messages.products.all_products') }}
         </a>
@@ -51,7 +51,7 @@
         @foreach($wishlists as $wish)
         @php $product = $wish->product; @endphp
         @if($product)
-        <div class="wishlist-card group relative flex flex-col overflow-hidden rounded-2xl border border-gray-50 bg-white shadow-soft transition-all duration-300 hover:shadow-hover"
+        <div class="wishlist-card group relative flex flex-col overflow-hidden rounded-sm border border-gray-50 bg-white shadow-soft transition-all duration-300 hover:shadow-hover"
              data-wishlist-id="{{ $wish->id }}"
              data-product-id="{{ $product->id }}">
 
@@ -92,11 +92,11 @@
             {{-- Details --}}
             <div class="flex flex-1 flex-col p-3">
                 @if($product->brand)
-                <p class="mb-1 text-[10px] font-medium uppercase tracking-wider text-gray-400">{{ localized($product->brand, 'name') }}</p>
+                <p class="mb-1 text-[10px] font-medium uppercase tracking-wider text-muted-300">{{ localized($product->brand, 'name') }}</p>
                 @endif
 
                 <a href="{{ route('products.show', $product->slug) }}"
-                   class="mb-2 block flex-1 text-sm font-semibold leading-snug text-gray-800 line-clamp-2 transition hover:text-primary-600">
+                   class="mb-2 block flex-1 text-sm font-semibold leading-snug text-gray-800 line-clamp-2 transition hover:text-ink">
                     {{ localized($product, 'name') }}
                 </a>
 
@@ -107,21 +107,21 @@
                             <i class="fas fa-star{{ $i <= round($product->rating_avg ?? 4) ? '' : ' opacity-25' }}"></i>
                         @endfor
                     </div>
-                    <span class="text-[10px] text-gray-400">({{ $product->reviews_count ?? $product->rating_count ?? 0 }})</span>
+                    <span class="text-[10px] text-muted-300">({{ $product->reviews_count ?? $product->rating_count ?? 0 }})</span>
                 </div>
 
                 {{-- Price --}}
                 <div class="mb-3 flex items-baseline gap-2">
                     <span class="text-base font-bold text-gray-900">{{ number_format($product->price, 0) }} ج.م</span>
                     @if($product->compare_price)
-                    <span class="text-xs text-gray-400 line-through">{{ number_format($product->compare_price, 0) }} ج.م</span>
+                    <span class="text-xs text-muted-300 line-through">{{ number_format($product->compare_price, 0) }} ج.م</span>
                     @endif
                 </div>
 
                 {{-- Actions --}}
                 <div class="mt-auto flex gap-2">
                     <button type="button"
-                            class="flex-1 rounded-xl bg-gray-900 py-2 text-xs font-semibold text-white transition hover:bg-gray-700 active:scale-95"
+                            class="flex-1 rounded-sm bg-ink py-2 text-xs font-semibold text-paper transition hover:bg-ink-700 active:scale-95"
                             onclick="addWishlistToCart({{ $product->id }}, this)">
                         <i class="fas fa-shopping-bag text-xs"></i>
                         <span class="ms-1">{{ __('messages.product.add_to_cart') }}</span>
@@ -137,7 +137,7 @@
 </div>
 
 {{-- Toast container --}}
-<div id="wishlist-toast" class="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-xl bg-gray-900 px-4 py-3 text-sm font-semibold text-white opacity-0 shadow-lg transition-all duration-300"></div>
+<div id="wishlist-toast" class="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-sm bg-ink px-4 py-3 text-sm font-semibold text-paper opacity-0 shadow-lg transition-all duration-300"></div>
 
 @endsection
 

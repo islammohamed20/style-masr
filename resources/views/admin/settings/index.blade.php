@@ -32,7 +32,7 @@
                     {{-- Custom template for payments --}}
                     <div class="space-y-1 max-w-sm mr-0 ml-auto">
                         @foreach($group['options'] as $option)
-                        @php $checked = ($settings[$option['key']] ?? '0') === '1'; @endphp
+                        @php $checked = ($settings[$option['key']] ?? $option['default']) === '1'; @endphp
                         <div>
                             <div class="flex items-center gap-3 py-2.5 border-b border-gray-100">
                                 <label for="{{ $option['key'] }}" class="flex-1 text-sm font-medium text-gray-800 cursor-pointer select-none text-right">
@@ -43,22 +43,9 @@
                                        {{ $checked ? 'checked' : '' }}
                                        class="w-5 h-5 rounded border-gray-300 text-amber-500 focus:ring-amber-500/20 cursor-pointer flex-shrink-0">
                             </div>
-                            @if(isset($option['sub']))
-                            @php
-                                $subKey = $option['sub']['key'];
-                                $subVal = $settings[$subKey] ?? '';
-                            @endphp
-                            <div class="pb-3 pt-1.5 px-1 border-b border-gray-100">
-                                <label class="block text-xs font-semibold text-gray-500 mb-1.5 text-right">{{ $option['sub']['label'] }}</label>
-                                <input type="{{ $option['sub']['type'] }}"
-                                       name="{{ $subKey }}"
-                                       id="{{ $subKey }}"
-                                       value="{{ $subVal }}"
-                                       placeholder="{{ $option['sub']['placeholder'] ?? '' }}"
-                                       dir="ltr"
-                                       class="w-full rounded-xl border-gray-200 bg-gray-50 text-sm focus:bg-white focus:border-amber-500 focus:ring-amber-500/20 text-right">
-                            </div>
-                            @endif
+                            <p class="pb-3 pt-1.5 text-xs text-right {{ $option['hidden_because'] ? 'text-gray-500' : 'text-green-700 font-semibold' }}">
+                                {{ $option['hidden_because'] ? 'مش ظاهرة للعميلات: ' . $option['hidden_because'] : 'ظاهرة للعميلات' }}
+                            </p>
                         </div>
                         @endforeach
                     </div>

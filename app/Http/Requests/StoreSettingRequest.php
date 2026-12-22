@@ -42,12 +42,8 @@ class StoreSettingRequest extends FormRequest
             "slider_transition_duration" => ["nullable", "integer", "min:100", "max:5000"],
             "guest_checkout_enabled" => ["nullable", "boolean"],
             "payment_cod_enabled" => ["nullable", "boolean"],
-            "payment_whatsapp_enabled" => ["nullable", "boolean"],
-            "payment_stripe_enabled" => ["nullable", "boolean"],
-            "payment_local_enabled" => ["nullable", "boolean"],
-            "payment_local_commission" => ["sometimes", "nullable", "numeric", "min:0", "max:100"],
-            "payment_instapay_enabled" => ["nullable", "boolean"],
-            "payment_instapay_phone" => ["sometimes", "nullable", "string", "max:20"],
+            "payment_paymob_enabled" => ["nullable", "boolean"],
+            "payment_fawry_enabled" => ["nullable", "boolean"],
         ];
     }
 

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ReqableTraffic;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\File;
 
@@ -125,9 +124,8 @@ class ReqableReportController extends Controller
             File::append($path, $line . "\n");
         }
 
-        // New traffic can change the extracted product list immediately,
-        // so invalidate the cached SHEIN extraction results.
-        Cache::forget('reqable_extracted_products_v2');
+        // Prune traffic records older than 7 days; manual clear removes the rest.
+        $this->pruneTrafficRecords();
 
         return response()->json([
             'status' => 'ok',
@@ -173,5 +171,20 @@ class ReqableReportController extends Controller
         }
 
         return '[shein]';
+    }
+
+    /**
+     * Delete traffic records older than 7 days.
+     * Records within the last week are kept until manually cleared.
+     */
+    protected function pruneTrafficRecords(): void
+    {
+        try {
+            ReqableTraffic::where('created_at', '<', now()->subDays(7))->delete();
+        } catch (\Throwable $e) {
+            Log::warning('ReqableReport: Failed to prune traffic records', [
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }

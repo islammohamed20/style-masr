@@ -4,7 +4,7 @@
             {{ __('messages.profile.delete_account') }}
         </h2>
         <p class="mt-1 text-sm text-gray-500">
-            بمجرد حذف حسابك، سيتم حذف جميع الموارد والبيانات الخاصة بك نهائياً. يرجى تحميل أي بيانات أو معلومات ترغب في الاحتفاظ بها قبل {{ __('messages.profile.delete_account') }}.
+            {{ __('messages.ui.delete_account_desc') }}
         </p>
     </header>
 

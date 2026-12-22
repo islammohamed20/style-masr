@@ -19,6 +19,20 @@
         <label class="block text-sm font-bold text-gray-700 mb-1">تأكيد كلمة المرور</label>
         <input type="password" name="password_confirmation" class="w-full rounded-xl border-gray-300 bg-gray-50 focus:bg-white" {{ isset($user) ? '' : 'required' }}>
     </div>
+    <div class="flex items-center gap-2">
+        <input type="checkbox" name="is_active" value="1" id="is_active" {{ old('is_active', isset($user) ? $user->is_active : true) ? 'checked' : '' }} class="rounded border-gray-300 text-green-600 focus:ring-green-500">
+        <label for="is_active" class="text-sm font-bold text-gray-700">مفعل</label>
+    </div>
+    @if(isset($user))
+    <div>
+        <label class="block text-sm font-bold text-gray-700 mb-1">كود Google Authenticator</label>
+        <input type="text" name="two_factor_code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" class="w-full rounded-xl border-gray-300 bg-gray-50 focus:bg-white" placeholder="مطلوب عند تغيير حالة الحساب">
+        <p class="text-xs text-gray-400 mt-1">مطلوب عند تفعيل أو تعطيل المستخدم</p>
+        @error('two_factor_code')
+            <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+        @enderror
+    </div>
+    @endif
 </div>
 
 <div class="mt-6 flex items-center gap-3">

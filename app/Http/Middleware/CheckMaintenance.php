@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Setting;
+use App\Support\MaintenanceWindow;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -27,25 +28,16 @@ class CheckMaintenance
             return $next($request);
         }
 
-        // Check maintenance mode
-        $maintenanceMode = Setting::get('maintenance_mode', false);
-        $maintenanceType = Setting::get('maintenance_type', 'maintenance'); // 'maintenance' or 'coming_soon'
-        $maintenanceUntil = Setting::get('maintenance_until');
-
-        if ($maintenanceMode) {
-            // Check if maintenance period has ended
-            if ($maintenanceUntil && now()->isAfter($maintenanceUntil)) {
-                // Auto-disable maintenance
-                Setting::set('maintenance_mode', false, 'boolean', 'maintenance');
-                return $next($request);
-            }
-
-            // Show maintenance/coming-soon page
+        // Maintenance mode, possibly limited to a start and end time (see MaintenanceWindow)
+        if (MaintenanceWindow::state() === MaintenanceWindow::ACTIVE) {
+            $maintenanceType = Setting::get('maintenance_type', 'maintenance'); // 'maintenance' or 'coming_soon'
             $view = $maintenanceType === 'coming_soon' ? 'coming-soon' : 'maintenance';
+
             return response()->view($view, [
-                'maintenanceUntil' => $maintenanceUntil,
+                // UTC with "Z", so the countdown is right in the visitor's own time zone
+                'maintenanceUntil' => MaintenanceWindow::until()?->toIso8601ZuluString(),
                 'maintenanceType' => $maintenanceType,
-            ]);
+            ], 503)->header('Retry-After', '3600');
         }
 
         return $next($request);

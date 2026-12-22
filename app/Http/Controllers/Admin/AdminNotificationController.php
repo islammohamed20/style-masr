@@ -38,9 +38,14 @@ class AdminNotificationController extends Controller
 
     public function getRecent(Request $request)
     {
-        $limit = $request->get('limit', 10);
+        $limit  = (int) $request->get('limit', 10);
+        $offset = (int) $request->get('offset', 0);
+        $limit  = max(1, min(50, $limit));
+
+        $total = AdminNotification::count();
 
         $notifications = AdminNotification::latest()
+            ->offset($offset)
             ->limit($limit)
             ->get()
             ->map(function ($notification) {
@@ -60,6 +65,9 @@ class AdminNotificationController extends Controller
         return response()->json([
             'notifications' => $notifications,
             'unread_count'  => AdminNotification::unread()->count(),
+            'total'         => $total,
+            'offset'        => $offset,
+            'has_more'      => ($offset + $limit) < $total,
         ]);
     }
 

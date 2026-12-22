@@ -96,7 +96,7 @@
                                 $parts = explode(' - ', $variantName);
                                 $size = $parts[1] ?? '-';
                             } else {
-                                $size = '-';
+                                $size = $item->variant_label ?: '-';
                             }
 
                             $stockStatus = $item->variant?->stock_status ?? $item->product?->stock_status ?? 'out_of_stock';

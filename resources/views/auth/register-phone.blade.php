@@ -6,14 +6,13 @@
 <div class="relative min-h-[80vh] flex items-center justify-center py-12 px-4">
     <!-- Background Image -->
     <div class="absolute inset-0 z-0">
-        <img src="{{ asset('storage/categories/dresses.png') }}" alt="Background" class="w-full h-full object-cover">
-        <div class="absolute inset-0 bg-black/60"></div>
+        <div class="absolute inset-0 bg-ivory"></div>
     </div>
 
     <!-- Phone Form Card -->
     <div class="card w-full max-w-md p-8 md:p-10 relative z-10 shadow-2xl bg-white/95 backdrop-blur-sm border border-white/20">
         <div class="text-center mb-8">
-            <div class="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4 text-primary-600 shadow-inner">
+            <div class="w-16 h-16 bg-ivory-200 rounded-full flex items-center justify-center mx-auto mb-4 text-ink shadow-inner">
                 <i class="fas fa-mobile-alt text-3xl"></i>
             </div>
             <h2 class="text-3xl font-bold mb-2 text-gray-800">التسجيل برقم الهاتف</h2>
@@ -21,7 +20,7 @@
         </div>
 
         @if (session('success'))
-            <div class="mb-4 p-4 bg-green-100 border border-green-400 text-green-700 rounded-lg">
+            <div class="mb-4 p-4 bg-green-100 border border-green-400 text-green-700 rounded-sm">
                 {{ session('success') }}
             </div>
         @endif
@@ -33,7 +32,7 @@
             <div class="mb-6">
                 <label for="phone" class="block font-semibold mb-2 text-gray-700">رقم الهاتف</label>
                 <div class="relative">
-                    <span class="absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400">
+                    <span class="absolute inset-y-0 right-0 flex items-center pr-4 text-muted-300">
                         <i class="fas fa-phone"></i>
                     </span>
                     <input id="phone" type="tel" name="phone" value="{{ old('phone') }}" required autofocus class="input-field pr-12 font-sans text-left" placeholder="01xxxxxxxxx" dir="ltr">
@@ -50,7 +49,7 @@
             </div>
             
             <div class="mt-6 text-center">
-                <a href="{{ route('register.selection') }}" class="text-gray-600 hover:text-primary-600 font-semibold transition">
+                <a href="{{ route('register.selection') }}" class="text-gray-600 hover:text-ink font-semibold transition">
                     <i class="fas fa-arrow-right ml-2"></i>عودة لاختيار طريقة التسجيل
                 </a>
             </div>

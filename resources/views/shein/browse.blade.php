@@ -25,7 +25,7 @@
         <div class="flex items-center gap-2 px-4 py-3 overflow-x-auto scrollbar-hide" style="scrollbar-width:none;">
             {{-- All Filters Button --}}
             <button @click="filterOpen = true"
-                class="flex-shrink-0 flex items-center gap-2 bg-primary-500 text-white text-sm font-semibold px-4 py-2 rounded-full shadow-md whitespace-nowrap">
+                class="flex-shrink-0 flex items-center gap-2 bg-ink text-white text-sm font-semibold px-4 py-2 rounded-full shadow-md whitespace-nowrap">
                 <i class="fas fa-sliders-h text-xs"></i>
                 <span>الفلاتر</span>
             </button>
@@ -33,17 +33,17 @@
             {{-- Quick Sort Chips --}}
             <a href="{{ route('shein.browse', array_merge(request()->except('sort'), ['sort' => 'Price:Asc'])) }}"
                class="flex-shrink-0 text-sm font-medium px-4 py-2 rounded-full border whitespace-nowrap transition
-                      {{ request('sort') === 'Price:Asc' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-primary-500 hover:text-primary-600' }}">
+                      {{ request('sort') === 'Price:Asc' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-ink hover:text-ink' }}">
                 السعر: الأقل للأعلى
             </a>
             <a href="{{ route('shein.browse', array_merge(request()->except('sort'), ['sort' => 'Popularity:Desc'])) }}"
                class="flex-shrink-0 text-sm font-medium px-4 py-2 rounded-full border whitespace-nowrap transition
-                      {{ request('sort') === 'Popularity:Desc' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-primary-500' }}">
+                      {{ request('sort') === 'Popularity:Desc' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-ink' }}">
                 الأكثر شعبية
             </a>
             <a href="{{ route('shein.browse', array_merge(request()->except('sort'), ['sort' => 'Price:Desc'])) }}"
                class="flex-shrink-0 text-sm font-medium px-4 py-2 rounded-full border whitespace-nowrap transition
-                      {{ request('sort') === 'Price:Desc' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-primary-500' }}">
+                      {{ request('sort') === 'Price:Desc' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200 hover:border-ink' }}">
                 السعر: الأعلى للأقل
             </a>
         </div>
@@ -125,8 +125,8 @@
                                    {{ request('sort') === $sort['val'] ? 'checked' : '' }}
                                    class="hidden peer">
                             <span class="block text-center px-3 py-2 text-sm rounded-xl border border-gray-200 font-medium
-                                         peer-checked:bg-primary-500 peer-checked:text-white peer-checked:border-primary-500
-                                         hover:border-primary-400 transition">
+                                         peer-checked:bg-ink peer-checked:text-white peer-checked:border-ink
+                                         hover:border-ink transition">
                                 {{ $sort['label'] }}
                             </span>
                         </label>
@@ -156,7 +156,7 @@
             <aside class="hidden md:block w-64 flex-shrink-0">
                 <div class="card p-5 sticky top-24">
                     <h3 class="font-bold text-lg mb-5 flex items-center gap-2">
-                        <i class="fas fa-sliders-h text-primary-500"></i>
+                        <i class="fas fa-sliders-h text-ink"></i>
                         تصفية حسب
                     </h3>
 
@@ -185,8 +185,8 @@
                                     <a href="{{ route('shein.browse', array_merge(request()->all(), ['sort' => 'Popularity:Desc'])) }}"
                                        class="flex items-center gap-2 text-sm py-1.5 px-3 rounded-lg transition
                                               {{ request('sort') === 'Popularity:Desc' || !request('sort')
-                                                 ? 'bg-primary-50 text-primary-600 font-semibold'
-                                                 : 'text-gray-600 hover:bg-gray-50 hover:text-primary-600' }}">
+                                                 ? 'bg-ivory text-ink font-semibold'
+                                                 : 'text-gray-600 hover:bg-gray-50 hover:text-ink' }}">
                                         <i class="fas fa-circle text-[6px]"></i>
                                         الأحدث أولاً
                                     </a>
@@ -195,8 +195,8 @@
                                     <a href="{{ route('shein.browse', array_merge(request()->all(), ['sort' => 'Price:Asc'])) }}"
                                        class="flex items-center gap-2 text-sm py-1.5 px-3 rounded-lg transition
                                               {{ request('sort') === 'Price:Asc'
-                                                 ? 'bg-primary-50 text-primary-600 font-semibold'
-                                                 : 'text-gray-600 hover:bg-gray-50 hover:text-primary-600' }}">
+                                                 ? 'bg-ivory text-ink font-semibold'
+                                                 : 'text-gray-600 hover:bg-gray-50 hover:text-ink' }}">
                                         <i class="fas fa-circle text-[6px]"></i>
                                         السعر: الأقل للأعلى
                                     </a>
@@ -205,8 +205,8 @@
                                     <a href="{{ route('shein.browse', array_merge(request()->all(), ['sort' => 'Price:Desc'])) }}"
                                        class="flex items-center gap-2 text-sm py-1.5 px-3 rounded-lg transition
                                               {{ request('sort') === 'Price:Desc'
-                                                 ? 'bg-primary-50 text-primary-600 font-semibold'
-                                                 : 'text-gray-600 hover:bg-gray-50 hover:text-primary-600' }}">
+                                                 ? 'bg-ivory text-ink font-semibold'
+                                                 : 'text-gray-600 hover:bg-gray-50 hover:text-ink' }}">
                                         <i class="fas fa-circle text-[6px]"></i>
                                         السعر: الأعلى للأقل
                                     </a>
@@ -222,7 +222,7 @@
                                 <li>
                                     <a href="{{ route('shein.browse', request()->except('category')) }}"
                                        class="flex items-center gap-2 text-sm py-1.5 px-3 rounded-lg transition
-                                              {{ !request('category') ? 'bg-primary-50 text-primary-600 font-semibold' : 'text-gray-600 hover:bg-gray-50 hover:text-primary-600' }}">
+                                              {{ !request('category') ? 'bg-ivory text-ink font-semibold' : 'text-gray-600 hover:bg-gray-50 hover:text-ink' }}">
                                         <i class="fas fa-circle text-[6px]"></i>
                                         جميع التصنيفات
                                     </a>
@@ -231,7 +231,7 @@
                                 <li>
                                     <a href="{{ route('shein.browse', array_merge(request()->all(), ['category' => $cat->id])) }}"
                                        class="flex items-center gap-2 text-sm py-1.5 px-3 rounded-lg transition
-                                              {{ request('category') == $cat->id ? 'bg-primary-50 text-primary-600 font-semibold' : 'text-gray-600 hover:bg-gray-50 hover:text-primary-600' }}">
+                                              {{ request('category') == $cat->id ? 'bg-ivory text-ink font-semibold' : 'text-gray-600 hover:bg-gray-50 hover:text-ink' }}">
                                         <i class="fas fa-circle text-[6px]"></i>
                                         {{ $cat->name_ar }}
                                     </a>
@@ -242,7 +242,7 @@
                         @endif
 
                         @if(request()->hasAny(['min_price', 'max_price', 'sort', 'search']))
-                        <a href="{{ route('shein.browse') }}" class="text-sm text-primary-600 hover:underline">
+                        <a href="{{ route('shein.browse') }}" class="text-sm text-ink hover:underline">
                             <i class="fas fa-times-circle mr-1"></i>
                             مسح الفلاتر
                         </a>
@@ -308,7 +308,7 @@
                         {{-- Product Info --}}
                         <div class="p-3 md:p-4 flex flex-col flex-1">
                             <a href="{{ route('shein.product.show', ['itemId' => $product['goods_id'] ?? '']) }}"
-                               class="font-semibold text-gray-800 text-sm md:text-base line-clamp-2 leading-snug mb-2 hover:text-primary-600 transition flex-1">
+                               class="font-semibold text-gray-800 text-sm md:text-base line-clamp-2 leading-snug mb-2 hover:text-ink transition flex-1">
                                 {{ $product['goods_name'] ?? 'منتج شي إن' }}
                             </a>
 
@@ -327,10 +327,10 @@
                             {{-- Price --}}
                             <div class="flex items-baseline gap-2 mb-3">
                                 @if(!empty($product['price_egp']))
-                                <span class="text-primary-500 font-bold text-base md:text-lg">{{ number_format($product['price_egp'], 0) }} ج.م</span>
+                                <span class="text-ink font-bold text-base md:text-lg">{{ number_format($product['price_egp'], 0) }} ج.م</span>
                                 <span class="text-gray-400 text-xs">{{ $product['salePrice']['amount'] ?? '' }} {{ $product['salePrice']['currency'] ?? '' }}</span>
                                 @elseif(isset($product['salePrice']))
-                                <span class="text-primary-500 font-bold text-base md:text-lg">{{ $product['salePrice']['amount'] ?? 0 }} {{ $product['salePrice']['currency'] ?? 'USD' }}</span>
+                                <span class="text-ink font-bold text-base md:text-lg">{{ $product['salePrice']['amount'] ?? 0 }} {{ $product['salePrice']['currency'] ?? 'USD' }}</span>
                                 @endif
                             </div>
 

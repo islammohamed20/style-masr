@@ -4,10 +4,31 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>window.isAuthenticated = {{ auth()->check() ? 'true' : 'false' }};</script>
 
-    <title>@yield('title', 'Style Masr - أزياء عصرية للمرأة المصرية')</title>
-    <meta name="description" content="@yield('description', 'Style Masr - متجر الأزياء الأول في مصر، اكتشفي أحدث صيحات الموضة والأزياء العصرية بأسعار مناسبة')">
-    <meta name="theme-color" content="#d4af37">
+    @php
+        $defaultTitle = 'Style Masr — ' . __('messages.site_tagline');
+        $defaultDescription = __('messages.ui.footer_about');
+    @endphp
+    <title>@yield('title', $defaultTitle)</title>
+    <meta name="description" content="@yield('description', $defaultDescription)">
+    <meta name="theme-color" content="#FFFFFF">
+    <script>
+    // Before the first paint: the customer's own choice, otherwise the device's setting
+    (function () {
+        var saved = null, device = window.matchMedia('(prefers-color-scheme: dark)');
+        try { saved = localStorage.getItem('sm_mode'); } catch (e) {}
+        window.applyTheme = function (dark) {
+            document.documentElement.classList.toggle('dark', dark);
+            document.querySelector('meta[name="theme-color"]').content = dark ? '#0A0A0A' : '#FFFFFF';
+        };
+        window.applyTheme(saved ? saved === 'dark' : device.matches);
+        if (!saved && device.addEventListener) device.addEventListener('change', function (e) {
+            try { if (localStorage.getItem('sm_mode')) return; } catch (x) {}
+            window.applyTheme(e.matches);
+        });
+    })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="canonical" href="{{ url()->current() }}">
@@ -18,28 +39,25 @@
     <!-- Open Graph / Social Media Meta Tags for WhatsApp & Facebook -->
     <meta property="og:type" content="@yield('og_type', 'website')">
     <meta property="og:url" content="{{ url()->current() }}">
-    <meta property="og:title" content="@yield('title', 'Style Masr - أزياء عصرية للمرأة المصرية')">
-    <meta property="og:description" content="@yield('description', 'Style Masr - متجر الأزياء الأول في مصر، اكتشفي أحدث صيحات الموضة والأزياء العصرية بأسعار مناسبة')">
+    <meta property="og:title" content="@yield('title', $defaultTitle)">
+    <meta property="og:description" content="@yield('description', $defaultDescription)">
     <meta property="og:image" content="@yield('og_image', asset('storage/banners/hero_banner.png'))">
     <meta property="og:site_name" content="Style Masr">
+    <meta property="og:locale" content="{{ app()->getLocale() === 'ar' ? 'ar_EG' : 'en_US' }}">
     
     <!-- Twitter Meta Tags -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="@yield('title', 'Style Masr - أزياء عصرية للمرأة المصرية')">
-    <meta name="twitter:description" content="@yield('description', 'Style Masr - متجر الأزياء الأول في مصر، اكتشفي أحدث صيحات الموضة والأزياء العصرية بأسعار مناسبة')">
+    <meta name="twitter:title" content="@yield('title', $defaultTitle)">
+    <meta name="twitter:description" content="@yield('description', $defaultDescription)">
     <meta name="twitter:image" content="@yield('og_image', asset('storage/banners/hero_banner.png'))">
 
     <!-- Manifest -->
-    <link rel="manifest" href="/manifest.json">
+    <link rel="manifest" href="{{ route('pwa.manifest') }}">
 
     @php
-    $siteLogo = \App\Models\Setting::get('site_logo');
     $favicon = \App\Models\Setting::get('favicon');
-    $logoDesktopHeight = \App\Models\Setting::get('desktop_logo_height');
     $currentRoute = request()->route() ? request()->route()->getName() : '';
-        $currentCart = auth()->check()
-            ? \App\Models\Cart::where('user_id', auth()->id())->first()
-            : \App\Models\Cart::where('session_id', session()->getId())->first();
+        $currentCart = app(\App\Services\CartService::class)->findCart();
         $navbarCartCount = $currentCart ? (int) $currentCart->items()->sum('quantity') : 0;
         $navbarWishlistCount = auth()->check() ? (int) auth()->user()->wishlists()->count() : 0;
 @endphp
@@ -48,19 +66,17 @@
     <link rel="icon" type="image/png" href="{{ asset('storage/' . $favicon) }}">
     <link rel="shortcut icon" href="{{ asset('storage/' . $favicon) }}">
     @else
-    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/icon-192x192.png') }}?v=2">
     @endif
 
     <!-- Apple Touch Icons (iOS Home Screen) -->
-    <link rel="apple-touch-icon" sizes="192x192" href="{{ asset('images/icon-192x192.png') }}">
-    <link rel="apple-touch-icon" sizes="384x384" href="{{ asset('images/icon-384x384.png') }}">
-    <link rel="apple-touch-icon" sizes="512x512" href="{{ asset('images/icon-512x512.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon.png') }}?v=3">
     <meta name="apple-mobile-web-app-title" content="Style Masr">
 
-    <!-- Fonts - Cairo for Arabic -->
+    <!-- Fonts: Almarai (Arabic), Figtree (Latin), Montserrat 900 (wordmark only) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Poppins:wght@400;500;600;700&family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Figtree:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap" rel="stylesheet">
 
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -69,33 +85,15 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>
-        /* === Design Tokens === */
+        /* Colours for both modes live in resources/css/app.css */
         :root {
-            --gold: #C9A84C;
-            --gold-light: #FFF9EC;
-            --gold-hover: #A88A3A;
-            --black-primary: #1A1A1A;
-            --white-surface: #FFFFFF;
-            --off-white-card: #F9F8F5;
-            --border-color: #E8E6E2;
-            --border-light: #F0EFEB;
-            --text-primary: #1A1A1A;
-            --text-secondary: #6B6B6B;
-            --text-hint: #B0AEAA;
-            --flash-red: #E63946;
-            --success-green: #2D6A4F;
-            --teal: #1A7A6E;
             --safe-area-top: env(safe-area-inset-top, 0px);
             --safe-area-bottom: env(safe-area-inset-bottom, 0px);
             --safe-area-left: env(safe-area-inset-left, 0px);
             --safe-area-right: env(safe-area-inset-right, 0px);
         }
 
-        body { font-family: 'Cairo', sans-serif; }
-        .font-poppins { font-family: 'Poppins', sans-serif; }
-
         body {
-            background-color: var(--white-surface);
             color: var(--text-primary);
             -webkit-font-smoothing: antialiased;
         }
@@ -106,7 +104,7 @@
         ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
 
         /* Custom selection */
-        ::selection { background: var(--gold); color: white; }
+        ::selection { background: var(--gold); color: rgb(var(--c-paper)); }
 
         /* App-like page entrance — kept subtle to avoid flicker */
         @keyframes appFadeIn {
@@ -143,10 +141,21 @@
         }
         .badge-pulse { animation: badgePulse 0.4s ease-in-out; }
 
+        /* Mobile announcement marquee (RTL) — content is duplicated so -50% loops seamlessly */
+        @keyframes marqueeRtl {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        .animate-marquee-rtl {
+            animation: marqueeRtl 18s linear infinite;
+            will-change: transform;
+        }
+        .animate-marquee-rtl:hover { animation-play-state: paused; }
+
         /* Bottom navigation */
         @media (max-width: 767px) {
             body { padding-bottom: calc(56px + var(--safe-area-bottom)); }
-            main { padding-top: 56px; min-height: calc(100vh - 56px - var(--safe-area-bottom)); }
+            main { min-height: calc(100vh - 56px - var(--safe-area-bottom)); }
             footer { padding-bottom: calc(1rem + var(--safe-area-bottom)); }
             .desktop-only { display: none !important; }
         }
@@ -192,7 +201,7 @@
             min-width: 28px;
             height: 28px;
             background: var(--black-primary);
-            color: white;
+            color: rgb(var(--c-paper));
             border-radius: 4px;
             font-family: 'Poppins', monospace;
             font-size: 14px;
@@ -223,10 +232,10 @@
         /* Product card */
         .product-card {
             background: var(--white-surface);
-            border-radius: 16px;
+            border-radius: 0;
             overflow: hidden;
             border: none;
-            box-shadow: 0 2px 12px -2px rgba(0,0,0,0.06);
+            box-shadow: none;
             transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
         }
         .product-card .card-img {
@@ -271,7 +280,7 @@
             height: 32px;
             border-radius: 50%;
             background: var(--black-primary);
-            color: white;
+            color: rgb(var(--c-paper));
             border: none;
             cursor: pointer;
             transition: all 0.2s;
@@ -318,14 +327,14 @@
         }
         @media (min-width: 768px) {
             .product-card:hover {
-                box-shadow: 0 16px 40px -8px rgba(201,168,76,0.18);
-                transform: translateY(-4px);
+                box-shadow: none;
+                transform: none;
             }
             .product-card:hover .card-img { transform: scale(1.05); }
             .product-card:hover .cart-btn { background: var(--gold); }
         }
         @media (max-width: 767px) {
-            .product-card { box-shadow: 0 2px 12px -2px rgba(0,0,0,0.06); }
+            .product-card { box-shadow: none; }
             .product-card:active { transform: scale(0.97); transition: transform 0.1s; }
         }
 
@@ -355,7 +364,7 @@
         }
         .filter-chip.active {
             background: var(--black-primary);
-            color: white;
+            color: rgb(var(--c-paper));
             border-color: var(--black-primary);
         }
         .filter-chip:active { transform: scale(0.95); }
@@ -397,7 +406,7 @@
             align-items: center;
             justify-content: center;
             height: 50px;
-            background: rgba(201, 168, 76, 0.08);
+            background: var(--gold-light);
             color: var(--gold);
             font-size: 14px;
             font-weight: 600;
@@ -444,7 +453,7 @@
             transform: translateX(-50%);
             z-index: 9999;
             background: var(--gold);
-            color: white;
+            color: rgb(var(--c-paper));
             padding: 12px 24px;
             border-radius: 14px;
             font-weight: 700;
@@ -466,12 +475,28 @@
             transform: scaleX(-1);
         }
     
-        html[dir="ltr"] body, html[dir="ltr"] * { font-family: 'Poppins', 'Lato', sans-serif; }
-        html[dir="rtl"] body, html[dir="rtl"] * { font-family: 'Cairo', sans-serif; }
+        html[dir="rtl"] .font-poppins { font-family: Almarai, Figtree, sans-serif; }
 
-        /* Desktop logo height from settings */
-        @media (min-width: 768px) {
-            .desktop-logo { height: {{ $logoDesktopHeight ?: 48 }}px; }
+        /* ===== Header, tab bar, footer ===== */
+        .lux-wordmark { font-family: Montserrat, Figtree, sans-serif; font-weight: 900; font-size: 1.3rem; letter-spacing: .03em; text-transform: uppercase; line-height: 1; white-space: nowrap; color: inherit; }
+        @media (min-width: 1024px) { .lux-wordmark { font-size: 1.65rem; } }
+        .lux-navlink { display: inline-flex; align-items: center; min-height: 40px; color: rgb(var(--c-ink)); white-space: nowrap; border-bottom: 3px solid transparent; transition: border-color .15s; }
+        .lux-navlink:hover, .lux-navlink.is-active { border-color: currentColor; }
+        .lux-navlink.is-active { font-weight: 700; }
+        .lux-icon-btn { width: 44px; height: 44px; align-items: center; justify-content: center; color: inherit; transition: opacity .15s; }
+        .lux-icon-btn:hover { opacity: .7; }
+        .lux-count { position: absolute; top: 3px; inset-inline-end: 1px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #E3002B; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+        .lux-count.hidden { display: none; }
+        .lux-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: rgb(var(--c-muted)); -webkit-tap-highlight-color: transparent; }
+        .lux-tab.is-active { color: rgb(var(--c-ink)); font-weight: 700; }
+        .lux-tab .lux-count { top: -6px; inset-inline-end: -10px; }
+        .lux-footer-head { color: rgb(var(--c-ink)); font-size: 15px; font-weight: 700; margin-bottom: .9rem; }
+
+        .logo-tile { background: #fff; }
+
+        /* Height of a logo uploaded in the settings */
+        @media (min-width: 1024px) {
+            .desktop-logo { height: {{ (int) \App\Models\Setting::get('desktop_logo_height') ?: 48 }}px; }
         }
     </style>
 
@@ -479,447 +504,20 @@
 
     @stack("head")
     </head>
-<body class="antialiased" x-data="{ mobileMenuOpen: false, showSplash: false }">
+<body class="antialiased @yield('body_bg', 'bg-white') text-ink" x-data="{ mobileMenuOpen: false, searchOpen: false }" :class="(mobileMenuOpen || searchOpen) ? 'overflow-hidden' : ''">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[100] focus:bg-white focus:px-4 focus:py-2">Skip to content</a>
 
-    {{-- === SPLASH SCREEN OVERLAY === --}}
-    <div x-show="showSplash"
-         x-init="if (!localStorage.getItem('splash_seen')) { showSplash = true; setTimeout(() => { showSplash = false; localStorage.setItem('splash_seen', '1'); }, 2500); }"
-         x-transition:leave="transition-opacity duration-300"
-         x-transition:leave-start="opacity-100"
-         x-transition:leave-end="opacity-0"
-         class="fixed inset-0 z-[99999] bg-white flex flex-col items-center justify-center" x-cloak>
-        <div class="splash-deco absolute top-0 left-0 w-32 h-32 border-t-4 border-l-4 border-[#C9A84C] opacity-20 rounded-tr-full"></div>
-        <div class="splash-deco absolute top-0 right-0 w-24 h-24 border-t-4 border-r-4 border-[#C9A84C] opacity-20 rounded-tl-full"></div>
-        <div class="splash-deco absolute bottom-0 left-0 w-24 h-24 border-b-4 border-l-4 border-[#C9A84C] opacity-20 rounded-br-full"></div>
-
-        <!-- Logo -->
-        <div class="splash-logo flex flex-col items-center">
-            <div class="w-20 h-20 rounded-full bg-[#FFF9EC] flex items-center justify-center mb-5">
-                <img src="{{ $favicon ? asset('storage/' . $favicon) : asset('favicon.ico') }}" alt="Style Masr" class="w-12 h-12 object-contain">
-            </div>
-            <div class="text-center">
-                <span class="font-poppins text-3xl font-bold">
-                    <span style="color:#1A1A1A">Style</span><span style="color:#C9A84C">Masr</span>
-                </span>
-            </div>
-            <p class="splash-text text-sm mt-2" style="color:#8A8880; font-weight:300;">شباكة مصرية، بجودة عالمية</p>
-        </div>
-        <div class="splash-deco absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-2">
-            <span class="w-1.5 h-1.5 rounded-full" style="background:#C9A84C; opacity:0.5;"></span>
-            <span class="w-1.5 h-1.5 rounded-full" style="background:#C9A84C; opacity:0.3;"></span>
-            <span class="w-1.5 h-1.5 rounded-full" style="background:#C9A84C; opacity:0.5;"></span>
-        </div>
-    </div>
-
-    {{-- === TOP BAR (Desktop only) === --}}
-    <div class="desktop-only bg-[#1A1A1A] text-white text-xs py-1.5">
-        <div class="container mx-auto px-4 flex justify-between items-center">
-            <span><i class="fas fa-truck me-1" style="color:#C9A84C;"></i> {{ __("messages.shipping.free_shipping") }}</span>
-            <div class="flex gap-4">
-                <a href="tel:+201234567890" class="hover:opacity-80"><i class="fas fa-phone me-1"></i>01234567890</a>
-                <a href="mailto:info@stylemasr.com" class="hover:opacity-80"><i class="fas fa-envelope me-1"></i>info@stylemasr.com</a>
-                
-            </div>
-        </div>
-    </div>
-
-    {{-- === MOBILE ANNOUNCEMENT BAR === --}}
-    <div class="md:hidden bg-[#1A1A1A] text-white text-[11px] py-1.5 overflow-hidden">
-        <div class="flex whitespace-nowrap animate-marquee-rtl">
-            <span class="mx-6"><i class="fas fa-truck me-1.5" style="color:#C9A84C;"></i>شحن مجاني فوق 500 ج.م</span>
-            <span class="mx-6"><i class="fas fa-tag me-1.5" style="color:#C9A84C;"></i>خصم 15% على أول طلب</span>
-            <span class="mx-6"><i class="fas fa-undo me-1.5" style="color:#C9A84C;"></i>إرجاع مجاني خلال 14 يوم</span>
-            <span class="mx-6"><i class="fas fa-lock me-1.5" style="color:#C9A84C;"></i>دفع آمن 100%</span>
-            <span class="mx-6"><i class="fas fa-truck me-1.5" style="color:#C9A84C;"></i>شحن مجاني فوق 500 ج.م</span>
-            <span class="mx-6"><i class="fas fa-tag me-1.5" style="color:#C9A84C;"></i>خصم 15% على أول طلب</span>
-            <span class="mx-6"><i class="fas fa-undo me-1.5" style="color:#C9A84C;"></i>إرجاع مجاني خلال 14 يوم</span>
-            <span class="mx-6"><i class="fas fa-lock me-1.5" style="color:#C9A84C;"></i>دفع آمن 100%</span>
-        </div>
-    </div>
-
-    {{-- === MOBILE TOP BAR (Premium) === --}}
-    <header class="md:hidden fixed top-[28px] left-0 right-0 z-50 bg-white/90 backdrop-blur-md transition-shadow duration-300 border-b border-gray-100"
-            x-data="{ scrolled: false, searchOpen: false }"
-            @scroll.window="scrolled = window.scrollY > 20"
-            :class="scrolled ? 'shadow-sm' : ''">
-        <div class="px-4 h-[60px] flex items-center justify-between relative">
-            <div class="flex items-center">
-                <button @click="mobileMenuOpen = true"
-                        class="w-10 h-10 flex items-center justify-center rounded-full active:bg-gray-100 transition duration-150 text-gray-800"
-                        aria-label="{{ __("messages.common.menu") }}">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h18M3 6h18M3 18h18"/>
-                    </svg>
-                </button>
-            </div>
-            
-            <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-                <a href="{{ route('home') }}" class="flex items-center">
-                    @if($siteLogo)
-                    <img src="{{ asset('storage/' . $siteLogo) }}" alt="Style Masr" class="h-8 w-auto">
-                    @else
-                    <span class="font-poppins text-xl font-bold tracking-tight">
-                        <span style="color:#1A1A1A;">Style</span><span style="color:#C9A84C;">Masr</span>
-                    </span>
-                    @endif
-                </a>
-            </div>
-            <div class="flex items-center gap-0.5">
-                {{-- Language switcher for mobile --}}
-                @if(app()->getLocale() == "ar")
-                <a href="{{ route('language.switch', "en") }}" class="w-10 h-10 flex items-center justify-center rounded-full active:bg-gray-100 transition duration-150 text-gray-800 text-[11px] font-bold tracking-wide" aria-label="English">EN</a>
-                @else
-                <a href="{{ route('language.switch', "ar") }}" class="w-10 h-10 flex items-center justify-center rounded-full active:bg-gray-100 transition duration-150 text-gray-800 text-[11px] font-bold tracking-wide" aria-label="العربية">AR</a>
-                @endif
-                <button @click="searchOpen = !searchOpen; if(searchOpen) { $nextTick(() => document.getElementById('mobileSearchInput')?.focus()); }"
-                        class="w-10 h-10 flex items-center justify-center rounded-full active:bg-gray-100 transition duration-150 text-gray-800"
-                        aria-label="{{ __("messages.common.search") }}">
-                    <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
-                    </svg>
-                </button>
-            </div>
-        </div>
-        
-        {{-- Expandable search bar --}}
-        <div x-show="searchOpen"
-             x-transition:enter="transition-all duration-300 ease-out"
-             x-transition:enter-start="opacity-0 -translate-y-2"
-             x-transition:enter-end="opacity-100 translate-y-0"
-             x-transition:leave="transition-all duration-200 ease-in"
-             x-transition:leave-start="opacity-100 translate-y-0"
-             x-transition:leave-end="opacity-0 -translate-y-2"
-             class="px-4 pb-4 border-t border-gray-100 pt-3 mt-1 bg-white">
-            <form action="{{ route('products.index') }}" method="GET">
-                <div class="relative">
-                    <input id="mobileSearchInput"
-                           type="text" name="search" placeholder="{{ __("messages.common.search_placeholder") }}"
-                           class="w-full h-11 px-4 ps-11 rounded-full text-sm border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#C9A84C] focus:ring-1 focus:ring-[#C9A84C] transition-all duration-200 shadow-inner">
-                    <button type="submit" class="absolute start-4 top-1/2 -translate-y-1/2 text-gray-400">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
-                        </svg>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </header>
-
-    {{-- === DESKTOP HEADER (shown only on desktop) === --}}
-    <header class="hidden md:block bg-white shadow-md sticky top-0 z-50">
-        <div class="container mx-auto px-4">
-            <div class="flex items-center justify-between py-4">
-                <div class="flex items-center gap-2 md:gap-4">
-                    <button @click="mobileMenuOpen = true" class="md:hidden text-gray-700 hover:text-primary-500 focus:outline-none">
-                        <i class="fas fa-bars text-lg md:text-xl"></i>
-                    </button>
-                    <div class="flex-shrink-0">
-                        <a href="{{ route('home') }}" class="block">
-                            @if($siteLogo)
-                            <img src="{{ asset('storage/' . $siteLogo) }}" alt="Style Masr" class="h-10 w-auto desktop-logo">
-                            @else
-                            <span class="text-lg md:text-2xl font-bold text-black whitespace-nowrap">
-                                Style <span class="text-[#C9A84C]">Masr</span>
-                            </span>
-                            @endif
-                        </a>
-                    </div>
-                </div>
-                <div class="hidden md:flex flex-1 max-w-xl mx-8">
-                    <form action="{{ route('products.index') }}" method="GET" class="w-full">
-                        <div class="relative">
-                            <input type="text" name="search"
-                                   placeholder="{{ __("messages.common.search_placeholder") ?? "ابحثي عن المنتجات..." }}"
-                                   class="w-full px-4 py-2 ps-10 input-field rounded-full">
-                            <button type="submit" class="absolute start-3 top-1/2 -translate-y-1/2">
-                                <i class="fas fa-search text-gray-400"></i>
-                            </button>
-                        </div>
-                    </form>
-                </div>
-                <div class="flex items-center gap-2 md:gap-6">
-                    @auth
-                        <a href="{{ route('wishlist.index') }}" class="relative hover:text-[#C9A84C]">
-                            <i class="fas fa-heart text-lg md:text-xl"></i>
-                            <span id="wishlist-badge-desktop" class="absolute -top-2 -start-2 bg-[#C9A84C] text-white text-[10px] md:text-xs rounded-full w-4 h-4 md:w-5 md:h-5 flex items-center justify-center {{ $navbarWishlistCount > 0 ? '' : 'hidden' }}">
-                                {{ $navbarWishlistCount }}
-                            </span>
-                        </a>
-                    @else
-                        <a href="{{ route('login') }}" class="hover:text-[#C9A84C]">
-                            <i class="fas fa-heart text-lg md:text-xl"></i>
-                        </a>
-                    @endauth
-
-                    <a href="{{ route("language.switch", app()->getLocale() == "ar" ? "en" : "ar") }}" class="hover:text-[#C9A84C] flex items-center gap-1">
-                        <i class="fas fa-globe text-lg md:text-xl"></i>
-                        <span class="text-xs font-semibold">{{ app()->getLocale() == "ar" ? "EN" : "AR" }}</span>
-                    </a>
-
-                    <a href="{{ route('cart.index') }}" class="relative hover:text-[#C9A84C]">
-                        <i class="fas fa-shopping-bag text-lg md:text-xl"></i>
-                        <span id="cart-badge-desktop" class="absolute -top-2 -start-2 bg-[#C9A84C] text-white text-[10px] md:text-xs rounded-full w-4 h-4 md:w-5 md:h-5 flex items-center justify-center {{ $navbarCartCount > 0 ? '' : 'hidden' }}">
-                            {{ $navbarCartCount }}
-                        </span>
-                    </a>
-
-                    @auth
-                        <div class="relative group">
-                            <button class="hover:text-[#C9A84C] flex items-center gap-2">
-                                <i class="fas fa-user text-lg md:text-xl"></i>
-                                <span class="hidden lg:inline">{{ auth()->user()->name }}</span>
-                            </button>
-                            <div class="absolute start-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 hidden group-hover:block border border-gray-100">
-                                <a href="{{ route('profile.edit') }}" class="block px-4 py-2 hover:bg-gray-100">{{ __("messages.auth.profile") }}</a>
-                                <a href="{{ route('orders.index') }}" class="block px-4 py-2 hover:bg-gray-100">{{ __("messages.orders.title") }}</a>
-                                <form method="POST" action="{{ route('logout') }}">
-                                    @csrf
-                                    <button type="submit" class="block w-full text-right px-4 py-2 hover:bg-gray-100">{{ __("messages.auth.logout") }}</button>
-                                </form>
-                            </div>
-                        </div>
-                    @else
-                        <a href="{{ route('login') }}" class="hover:text-[#C9A84C]">
-                            <i class="fas fa-user text-lg md:text-xl"></i>
-                        </a>
-                    @endauth
-                </div>
-            </div>
-
-            <nav class="border-t border-gray-100 py-3 overflow-x-auto scrollbar-hide" style="scrollbar-width:none;">
-                @php
-                    $currentCat = request('category');
-                    $currentSortNav = request('sort');
-                    $currentFilter = request('filter');
-                    $isHome = request()->routeIs('home');
-                    $isProducts = request()->routeIs('products.index') && !$currentCat && !$currentSortNav && !$currentFilter;
-                @endphp
-                <ul class="flex items-center justify-center gap-2 px-4 flex-nowrap">
-                    <li><a href="{{ route('home') }}"
-                           class="whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-semibold transition-all duration-200 block
-                                  {{ $isHome ? 'bg-[#1A1A1A] text-white' : 'text-gray-600 hover:bg-[#FFF9EC] hover:text-[#C9A84C]' }}">{{ __("messages.nav.home") }}</a></li>
-                    <li><a href="{{ route('products.index') }}"
-                           class="whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-semibold transition-all duration-200 block
-                                  {{ $isProducts ? 'bg-[#1A1A1A] text-white' : 'text-gray-600 hover:bg-[#FFF9EC] hover:text-[#C9A84C]' }}">{{ __("messages.nav.products") }}</a></li>
-                    <li><a href="{{ route('products.index', ['filter' => 'new']) }}"
-                           class="whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-semibold transition-all duration-200 block
-                                  {{ $currentFilter === 'new' ? 'bg-[#1A1A1A] text-white' : 'text-gray-600 hover:bg-[#FFF9EC] hover:text-[#C9A84C]' }}">{{ __("messages.nav.new_arrivals") }}</a></li>
-                    <li><a href="{{ route('products.index', ['sort' => 'popular']) }}"
-                           class="whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-semibold transition-all duration-200 block
-                                  {{ $currentSortNav === 'popular' ? 'bg-[#1A1A1A] text-white' : 'text-gray-600 hover:bg-[#FFF9EC] hover:text-[#C9A84C]' }}">{{ __("messages.nav.bestsellers") }}</a></li>
-                    <li><a href="{{ route('products.index', ['filter' => 'sale']) }}"
-                           class="whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-semibold transition-all duration-200 block
-                                  {{ $currentFilter === 'sale' ? 'bg-red-600 text-white' : 'text-red-600 hover:bg-red-50 border border-red-200' }}">🔥 {{ __("messages.nav.sale") }}</a></li>
-                </ul>
-            </nav>
-        </div>
-    </header>
-
-    <!-- Mobile Menu Overlay -->
-    <div x-show="mobileMenuOpen" 
-         class="fixed inset-0 bg-black bg-opacity-50 z-50 md:hidden"
-         x-transition:enter="transition-opacity ease-linear duration-300"
-         x-transition:enter-start="opacity-0"
-         x-transition:enter-end="opacity-100"
-         x-transition:leave="transition-opacity ease-linear duration-300"
-         x-transition:leave-start="opacity-100"
-         x-transition:leave-end="opacity-0"
-         @click="mobileMenuOpen = false" x-cloak>
-    </div>
-
-    <!-- Mobile Menu Sidebar -->
-    <div x-show="mobileMenuOpen"
-         class="fixed inset-y-0 right-0 max-w-xs w-full bg-white z-50 shadow-xl flex flex-col md:hidden"
-         x-transition:enter="transition ease-in-out duration-300 transform"
-         x-transition:enter-start="translate-x-full"
-         x-transition:enter-end="translate-x-0"
-         x-transition:leave="transition ease-in-out duration-300 transform"
-         x-transition:leave-start="translate-x-0"
-         x-transition:leave-end="translate-x-full" x-cloak>
-         
-        <div class="flex items-center justify-between p-4 border-b">
-            @if($siteLogo)
-            <img src="{{ asset('storage/' . $siteLogo) }}" alt="Style Masr" class="h-8 w-auto">
-            @else
-            <span class="text-xl font-bold text-black">Style <span class="text-primary-500">Masr</span></span>
-            @endif
-            <button @click="mobileMenuOpen = false" class="text-gray-500 hover:text-red-500 focus:outline-none p-2">
-                <i class="fas fa-times text-xl"></i>
-            </button>
-        </div>
-        
-        <div class="overflow-y-auto flex-1">
-            <ul class="flex flex-col py-2 font-semibold text-gray-800">
-                <li><a href="{{ route('home') }}" class="block px-6 py-3 hover:bg-gray-50 hover:text-primary-500 border-b border-gray-100">{{ __("messages.nav.home") }}</a></li>
-                <li><a href="{{ route('products.index') }}" class="block px-6 py-3 hover:bg-gray-50 hover:text-primary-500 border-b border-gray-100">{{ __("messages.nav.products") }}</a></li>
-                <li><a href="{{ route('products.index', ['category' => 'new-arrivals']) }}" class="block px-6 py-3 hover:bg-gray-50 hover:text-primary-500 border-b border-gray-100">{{ __("messages.nav.new_arrivals") }}</a></li>
-                <li><a href="{{ route('products.index', ['category' => 'bestsellers']) }}" class="block px-6 py-3 hover:bg-gray-50 hover:text-primary-500 border-b border-gray-100">{{ __("messages.nav.bestsellers") }}</a></li>
-                <li><a href="{{ route('products.index', ['category' => 'sale']) }}" class="block px-6 py-3 hover:bg-gray-50 hover:text-red-600 border-b border-gray-100 text-red-600">{{ __("messages.nav.sale") }}</a></li>
-                @auth
-                <li><a href="{{ route('wishlist.index') }}" class="block px-6 py-3 hover:bg-gray-50 hover:text-primary-500 border-b border-gray-100"><i class="fas fa-heart text-gray-400 me-2"></i>{{ __("messages.wishlist.title") }}</a></li>
-                <li><a href="{{ route('orders.index') }}" class="block px-6 py-3 hover:bg-gray-50 hover:text-[#C9A84C] border-b border-gray-100"><i class="fas fa-box text-gray-400 me-2"></i>{{ __("messages.orders.title") }}</a></li>
-                @endauth
-            </ul>
-        </div>
-        
-<div class="p-4 border-t bg-gray-50">
-            @auth
-                <div class="flex items-center gap-3 mb-4">
-                    <div class="w-10 h-10 bg-primary-500 rounded-full flex items-center justify-center text-white shrink-0">
-                        <i class="fas fa-user"></i>
-                    </div>
-                    <div class="overflow-hidden">
-                        <p class="font-semibold truncate">{{ auth()->user()->name }}</p>
-                        <a href="{{ route('profile.edit') }}" class="text-sm text-gray-500 hover:text-primary-500">{{ __("messages.auth.profile") }}</a>
-                    </div>
-                </div>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="w-full bg-gray-200 text-gray-800 py-2 rounded-md font-semibold hover:bg-gray-300 transition">{{ __("messages.auth.logout") }}</button>
-                </form>
-            @else
-                <a href="{{ route('login') }}" class="block w-full btn-primary block text-center mb-2">{{ __("messages.auth.login") }}</a>
-                @if (Route::has('register'))
-                    <a href="{{ route('register.selection') }}" class="block w-full border border-primary-500 text-primary-500 text-center py-2 rounded-md font-semibold hover:bg-yellow-50 transition">{{ __("messages.auth.register") }}</a>
-                @endif
-            @endauth
-        </div>
-    </div>
-    <!-- End Mobile Menu Sidebar -->
+    @include('partials.lux-chrome')
 
     <!-- Toast / Flash Notifications -->
     @include('partials.toast')
 
     <!-- Main Content -->
-    <main class="min-h-screen">
+    <main id="main" class="min-h-screen">
         @yield('content')
     </main>
 
-    {{-- === PREMIUM BOTTOM NAVIGATION === --}}
-    <nav class="fixed bottom-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-lg border-t border-gray-200 md:hidden pb-[var(--safe-area-bottom)]"
-         aria-label="التنقل السفلي">
-        <div class="flex items-center justify-around h-16">
-            <!-- Home -->
-            <a href="{{ route('home') }}"
-               class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-[#1A1A1A] {{ $currentRoute === 'home' ? 'text-[#1A1A1A]' : '' }} transition-colors relative">
-               <svg class="w-6 h-6 mb-1" fill="{{ $currentRoute === 'home' ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24" stroke-width="{{ $currentRoute === 'home' ? '0' : '1.5' }}">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.592 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/>
-               </svg>
-               <span class="text-[10px] font-semibold {{ $currentRoute === 'home' ? 'text-[#1A1A1A]' : 'font-medium' }}">{{ __("messages.nav.home") }}</span>
-            </a>
-
-            <!-- Cart -->
-            <a href="{{ route('cart.index') }}"
-               class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-[#1A1A1A] {{ in_array($currentRoute, ['cart.index', 'checkout.index', 'checkout.success']) ? 'text-[#1A1A1A]' : '' }} transition-colors relative">
-                <div class="relative">
-                    <svg class="w-6 h-6 mb-1" fill="{{ in_array($currentRoute, ['cart.index', 'checkout.index', 'checkout.success']) ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24" stroke-width="{{ in_array($currentRoute, ['cart.index', 'checkout.index', 'checkout.success']) ? '0' : '1.5' }}">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007zM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
-                    </svg>
-                    <span id="cart-badge-mobile" class="absolute -top-1.5 -right-2 bg-[#C9A84C] text-white text-[9px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1 shadow-sm border border-white {{ $navbarCartCount > 0 ? '' : 'hidden' }}">
-                        {{ $navbarCartCount }}
-                    </span>
-                </div>
-                <span class="text-[10px] font-semibold {{ in_array($currentRoute, ['cart.index', 'checkout.index', 'checkout.success']) ? 'text-[#1A1A1A]' : 'font-medium' }}">{{ __("messages.cart.title") }}</span>
-            </a>
-
-            <!-- Wishlist -->
-            <a href="{{ route('wishlist.index') }}"
-               class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-[#1A1A1A] {{ $currentRoute === 'wishlist.index' ? 'text-[#1A1A1A]' : '' }} transition-colors relative">
-               <div class="relative">
-                   <svg class="w-6 h-6 mb-1" fill="{{ $currentRoute === 'wishlist.index' ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24" stroke-width="{{ $currentRoute === 'wishlist.index' ? '0' : '1.5' }}">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/>
-                   </svg>
-                    <span id="wishlist-badge-mobile" class="absolute -top-1.5 -right-2 bg-[#C9A84C] text-white text-[9px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1 shadow-sm border border-white {{ $navbarWishlistCount > 0 ? '' : 'hidden' }}">
-                        {{ $navbarWishlistCount }}
-                    </span>
-               </div>
-               <span class="text-[10px] font-semibold {{ $currentRoute === 'wishlist.index' ? 'text-[#1A1A1A]' : 'font-medium' }}">{{ __("messages.wishlist.title") }}</span>
-            </a>
-
-            <!-- Profile / Login -->
-            @php $profileActive = in_array($currentRoute, ['profile.edit', 'profile.show', 'login', 'register.selection']); @endphp
-            <a href="{{ auth()->check() ? route('profile.edit') : route('login') }}"
-               class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-[#1A1A1A] {{ $profileActive ? 'text-[#1A1A1A]' : '' }} transition-colors relative">
-               <svg class="w-6 h-6 mb-1" fill="{{ $profileActive ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24" stroke-width="{{ $profileActive ? '0' : '1.5' }}">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
-               </svg>
-               <span class="text-[10px] font-semibold {{ $profileActive ? 'text-[#1A1A1A]' : 'font-medium' }}">{{ auth()->check() ? __("messages.auth.profile") : __("messages.auth.login") }}</span>
-            </a>
-        </div>
-    </nav>
-    {{-- End Bottom Navigation --}}
-
-    <!-- Footer -->
-    <footer class="bg-gray-900 text-white mt-16">
-        <div class="container mx-auto px-4 py-12">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
-                <!-- About -->
-                <div>
-                    <h3 class="text-xl font-bold mb-4">
-                        @if($siteLogo)
-                        <img src="{{ asset('storage/' . $siteLogo) }}" alt="Style Masr" class="h-10 w-auto brightness-0 invert">
-                        @else
-                        Style <span class="text-primary-500">Masr</span>
-                        @endif
-                    </h3>
-                    <p class="text-gray-400 text-sm">
-                        {{ __("messages.footer.about") }}
-                    </p>
-                    <div class="flex gap-4 mt-4">
-                        <a href="{{ \App\Models\Setting::get('facebook_url', '#') }}" target="_blank" class="text-gray-400 hover:text-primary-500"><i class="fab fa-facebook-f"></i></a>
-                        <a href="{{ \App\Models\Setting::get('instagram_url', '#') }}" target="_blank" class="text-gray-400 hover:text-primary-500"><i class="fab fa-instagram"></i></a>
-                        <a href="{{ \App\Models\Setting::get('tiktok_url', '#') }}" target="_blank" class="text-gray-400 hover:text-primary-500"><i class="fab fa-tiktok"></i></a>
-                        <a href="{{ \App\Models\Setting::get('whatsapp_url', '#') }}" target="_blank" class="text-gray-400 hover:text-primary-500"><i class="fab fa-whatsapp"></i></a>
-                    </div>
-                </div>
-
-                <!-- Quick Links -->
-                <div>
-                    <h4 class="font-bold mb-4">{{ __("messages.footer.quick_links") }}</h4>
-                    <ul class="space-y-2 text-sm text-gray-400">
-                        <li><a href="#" class="hover:text-primary-500">{{ __("messages.footer.about_us") }}</a></li>
-                        <li><a href="#" class="hover:text-primary-500">{{ __("messages.footer.contact_us") }}</a></li>
-                        <li><a href="{{ route('page.show', 'privacy-policy') }}" class="hover:text-primary-500">{{ __("messages.footer.privacy") }}</a></li>
-                        <li><a href="{{ route('page.show', 'terms-and-conditions') }}" class="hover:text-primary-500">{{ __("messages.footer.terms") }}</a></li>
-                        <li><a href="{{ route('page.show', 'return-policy') }}" class="hover:text-primary-500">سياسة الإرجاع</a></li>
-                    </ul>
-                </div>
-
-                <!-- Customer Service -->
-                <div>
-                    <h4 class="font-bold mb-4">{{ __("messages.footer.customer_service") }}</h4>
-                    <ul class="space-y-2 text-sm text-gray-400">
-                        <li><a href="#" class="hover:text-primary-500">{{ __("messages.footer.track_order") }}</a></li>
-                        <li><a href="#" class="hover:text-primary-500">{{ __("messages.footer.payment_methods") }}</a></li>
-                        <li><a href="#" class="hover:text-primary-500">{{ __("messages.footer.shipping_info") }}</a></li>
-                        <li><a href="{{ route('page.show', 'terms-and-conditions') }}" class="hover:text-primary-500">{{ __("messages.footer.terms") }}</a></li>
-                    </ul>
-                </div>
-
-                <!-- Contact Info -->
-                <div>
-                    <h4 class="font-bold mb-4">{{ __("messages.footer.contact_us") }}</h4>
-                    <ul class="space-y-3 text-sm text-gray-400">
-                        <li class="flex items-center gap-2">
-                            <i class="fas fa-phone text-primary-500"></i>
-                            <span>01234567890</span>
-                        </li>
-                        <li class="flex items-center gap-2">
-                            <i class="fas fa-envelope text-primary-500"></i>
-                            <span>info@stylemasr.com</span>
-                        </li>
-                        <li class="flex items-center gap-2">
-                            <i class="fas fa-map-marker-alt text-primary-500"></i>
-                            <span>{{ __("messages.footer.address") }}</span>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-            <div class="border-t border-gray-800 mt-8 pt-8 text-center text-sm text-gray-400">
-                <p>&copy; {{ date('Y') }} Style Masr. {{ __("messages.footer.copyright") }}<br>{{ __("messages.footer.made_by") }}</p>
-            </div>
-        </div>
-    </footer>
+    @include('partials.lux-footer')
 
     <script>
     if ('serviceWorker' in navigator) {
@@ -942,8 +540,11 @@
             });
 
             // Claim clients so the new SW controls pages without manual reload
+            // Reload only when an older version was in control: on a first visit, or during
+            // checkout, a reload would wipe whatever the customer is typing.
+            var hadController = !!navigator.serviceWorker.controller;
             navigator.serviceWorker.addEventListener('controllerchange', function() {
-                if (!window.__swNavigating) location.reload();
+                if (hadController && !window.__swNavigating && location.pathname.indexOf('/checkout') !== 0) location.reload();
             });
         });
     }
@@ -956,55 +557,6 @@
     // caused a visible flicker (blink) before navigation, so it was removed.
     </script>
 
-    {{-- Pull-to-Refresh for Mobile --}}
-    <script>
-    (function() {
-        if (window.innerWidth >= 768) return;
-
-        var startY = 0;
-        var pulling = false;
-        var threshold = 70;
-        var pullDistance = 0;
-        var indicator = document.createElement('div');
-        indicator.className = 'ptr-indicator';
-        indicator.innerHTML = '<span class="spinner"></span> جاري التحديث...';
-        document.body.appendChild(indicator);
-
-        document.addEventListener('touchstart', function(e) {
-            if (window.scrollY > 5) return;
-            startY = e.touches[0].clientY;
-            pulling = true;
-            pullDistance = 0;
-        }, { passive: true });
-
-        document.addEventListener('touchmove', function(e) {
-            if (!pulling) return;
-            var currentY = e.touches[0].clientY;
-            pullDistance = Math.max(0, currentY - startY);
-            if (pullDistance > 20) {
-                var progress = Math.min(100, Math.round((pullDistance / threshold) * 100));
-                indicator.innerHTML = pullDistance > threshold
-                    ? '<svg class="w-4 h-4 ml-1.5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg> أفلت للتحديث'
-                    : '<svg class="w-4 h-4 ml-1.5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg> اسحب للتحديث';
-                indicator.classList.add('visible');
-            }
-        }, { passive: true });
-
-        document.addEventListener('touchend', function() {
-            if (!pulling) return;
-            if (pullDistance > threshold) {
-                indicator.innerHTML = '<span class="spinner"></span> جاري التحديث...';
-                setTimeout(function() {
-                    window.location.reload();
-                }, 400);
-            } else {
-                indicator.classList.remove('visible');
-            }
-            pulling = false;
-            pullDistance = 0;
-        }, { passive: true });
-    })();
-    </script>
 
     {{-- PWA Install Prompt Handler --}}
     <script>
@@ -1019,8 +571,8 @@
 
             if (!installBar) {
                 installBar = document.createElement('div');
-                installBar.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:9999;background:#d4af37;color:#fff;padding:12px 24px;border-radius:14px;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 4px 20px rgba(212,175,55,0.4);display:flex;align-items:center;gap:10px;max-width:90%;white-space:nowrap;direction:rtl;font-family:Cairo,sans-serif;';
-                installBar.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/></svg> تثبيت التطبيق';
+                installBar.style.cssText = 'position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:9999;background:#111;color:#fff;padding:12px 22px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 12px 30px -12px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px;max-width:90%;white-space:nowrap;';
+                installBar.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/></svg> {{ app()->getLocale() === 'ar' ? 'تثبيت التطبيق' : 'Install the app' }}';
                 installBar.addEventListener('click', function() {
                     if (deferredPrompt) {
                         deferredPrompt.prompt();
@@ -1047,18 +599,55 @@
 function refreshCounts() {
     fetch('/api/counts').then(function(r){return r.json()}).then(function(d){
         var wb=document.getElementById('wishlist-badge-desktop');
-        if(wb){wb.textContent=d.wishlist_count||0;wb.style.display=d.wishlist_count>0?'flex':'none';}
+        if(wb){wb.textContent=d.wishlist_count||0;wb.classList.toggle('hidden',d.wishlist_count<=0);}
         var wbm=document.getElementById('wishlist-badge-mobile');
-        if(wbm){wbm.textContent=d.wishlist_count||0;wbm.style.display=d.wishlist_count>0?'flex':'none';}
+        if(wbm){wbm.textContent=d.wishlist_count||0;wbm.classList.toggle('hidden',d.wishlist_count<=0);}
         var cb=document.getElementById('cart-badge-desktop');
-        if(cb){cb.textContent=d.cart_count||0;cb.style.display=d.cart_count>0?'flex':'none';}
+        if(cb){cb.textContent=d.cart_count||0;cb.classList.toggle('hidden',d.cart_count<=0);}
         var cm=document.getElementById('cart-badge-mobile');
-        if(cm){cm.textContent=d.cart_count||0;cm.style.display=d.cart_count>0?'flex':'none';}
+        if(cm){cm.textContent=d.cart_count||0;cm.classList.toggle('hidden',d.cart_count<=0);}
     });
 }
 document.addEventListener('wishlist-updated',refreshCounts);
 document.addEventListener('cart-updated',refreshCounts);
 document.addEventListener('DOMContentLoaded', refreshCounts);
+
+// Global toast for AJAX feedback (add-to-cart / wishlist / etc.)
+window.showToast = function (message, type = 'success') {
+    let container = document.getElementById('global-toast');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'global-toast';
+        document.body.appendChild(container);
+    }
+    const colors = {
+        success: 'bg-ink',
+        error: 'bg-red-600',
+        info: 'bg-blue-600',
+    };
+    container.className = 'fixed bottom-[144px] md:bottom-20 left-1/2 -translate-x-1/2 z-[9999] px-5 py-3 text-sm font-medium text-white shadow-lg pointer-events-none ' + (colors[type] || colors.success);
+    container.style.opacity = '0';
+    container.style.transform = 'translate(-50%, 16px)';
+    container.textContent = message;
+    // Force reflow so the transition from hidden -> visible actually plays
+    void container.offsetWidth;
+    container.style.transition = 'opacity 300ms ease, transform 300ms ease';
+    container.style.opacity = '1';
+    container.style.transform = 'translate(-50%, 0)';
+    clearTimeout(window.__globalToastT);
+    window.__globalToastT = setTimeout(function () {
+        container.style.opacity = '0';
+        container.style.transform = 'translate(-50%, 16px)';
+    }, 3500);
+};
+
+// Listen for Alpine-dispatched "toast" events (e.g. product detail page)
+document.addEventListener('toast', function (e) {
+    const detail = e.detail || {};
+    if (window.showToast && detail.message) {
+        window.showToast(detail.message, detail.type || 'success');
+    }
+});
 
 // Shared AJAX add-to-cart (used by product cards / related products)
 function addToCartAjax(productId, btn) {
@@ -1078,7 +667,7 @@ function addToCartAjax(productId, btn) {
         document.dispatchEvent(new CustomEvent('cart-updated'));
         if (d.message && window.showToast) window.showToast(d.message);
     }).catch(function(){
-        if (window.showToast) window.showToast('حدث خطأ، حاولي مرة أخرى');
+        if (window.showToast) window.showToast(@json(__('messages.ui.error_try_again')));
     }).finally(function(){
         if (btn) btn.disabled = false;
     });
@@ -1086,6 +675,12 @@ function addToCartAjax(productId, btn) {
 
 // Shared AJAX wishlist toggle (used by product cards, home, related products)
 function toggleWishlistAjax(productId, btn) {
+    if (!window.isAuthenticated) {
+        sessionStorage.setItem('pending_wishlist_product', productId);
+        sessionStorage.setItem('wishlist_redirect_back', window.location.href);
+        window.location.href = '{{ route("login") }}';
+        return;
+    }
     fetch('/wishlist/toggle', {
         method: 'POST',
         headers: {
@@ -1102,11 +697,50 @@ function toggleWishlistAjax(productId, btn) {
                 btn.classList.toggle('border-red-200', added);
                 btn.classList.toggle('bg-red-50', added);
                 btn.classList.toggle('text-gray-400', !added);
+                btn.classList.toggle('liked', added);
+                var icon = btn.querySelector('i');
+                if (icon) {
+                    if (added) {
+                        icon.classList.remove('far');
+                        icon.classList.add('fas');
+                    } else {
+                        icon.classList.remove('fas');
+                        icon.classList.add('far');
+                    }
+                }
             }
             document.dispatchEvent(new CustomEvent('wishlist-updated'));
+            if (d.message && window.showToast) window.showToast(d.message, 'success');
         }).catch(function(){});
 }
 
+// Auto-add pending wishlist product after login
+document.addEventListener('DOMContentLoaded', function() {
+    if (!window.isAuthenticated) return;
+    var pendingProductId = sessionStorage.getItem('pending_wishlist_product');
+    if (!pendingProductId) return;
+    sessionStorage.removeItem('pending_wishlist_product');
+    var redirectBack = sessionStorage.getItem('wishlist_redirect_back');
+    if (redirectBack) sessionStorage.removeItem('wishlist_redirect_back');
+
+    fetch('/wishlist/toggle', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content,
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({product_id: parseInt(pendingProductId)})
+    }).then(function(r){return r.json()}).then(function(d){
+        document.dispatchEvent(new CustomEvent('wishlist-updated'));
+        if (d.message && window.showToast) window.showToast(d.message, 'success');
+    }).catch(function(){});
+});
+function toggleTheme() {
+    var dark = !document.documentElement.classList.contains('dark');
+    window.applyTheme(dark);
+    try { localStorage.setItem('sm_mode', dark ? 'dark' : 'light'); } catch (e) {}
+}
 // Global AJAX interceptor for wishlist toggle forms
 document.addEventListener('submit', function(e) {
     var form = e.target;
@@ -1156,7 +790,6 @@ document.addEventListener('submit', function(e) {
 
     // Skip if Alpine.js is handling it
     if (form.hasAttribute('data-alpine-form')) return;
-
     e.preventDefault();
     e.stopPropagation();
     form.dataset.ajaxBound = '1';
@@ -1169,11 +802,75 @@ document.addEventListener('submit', function(e) {
     }).then(function(r){return r.json()}).then(function(d){
         if (d.cart_count !== undefined || d.success) {
             document.dispatchEvent(new CustomEvent('cart-updated'));
+            if (window.showToast) window.showToast(d.message || @json(__('messages.ui.added_to_bag')), 'success');
         }
-    }).catch(function(){}).finally(function(){
+    }).catch(function(err){
         form.dataset.ajaxBound = '0';
     });
 }, true);
+
+// Shared horizontal product carousel (used on home + product detail pages)
+function productCarousel() {
+    return {
+        track: null,
+        scrollStep: 230,
+        autoInterval: 3000,
+        autoTimer: null,
+        paused: false,
+        isAutoScrolling: false,
+        init() {
+            this.track = this.$refs.track;
+            this.startAuto();
+            if (this.track) {
+                this.track.addEventListener('mouseenter', () => this.pauseAuto());
+                this.track.addEventListener('mouseleave', () => this.resumeAuto());
+                this.track.addEventListener('touchstart', () => this.pauseAuto(), { passive: true });
+                this.track.addEventListener('touchend', () => this.resumeAuto());
+                this.track.addEventListener('scroll', () => {
+                    if (!this.isAutoScrolling) this.pauseAuto();
+                }, { passive: true });
+            }
+            setTimeout(() => this.startAuto(), 500);
+        },
+        startAuto() {
+            this.stopAuto();
+            if (this.paused) return;
+            var self = this;
+            this.autoTimer = setInterval(function() {
+                if (!self.track) return;
+                var atEnd = self.track.scrollLeft + self.track.clientWidth >= self.track.scrollWidth - 1;
+                self.isAutoScrolling = true;
+                if (atEnd) {
+                    self.track.scrollTo({ left: 0, behavior: 'smooth' });
+                } else {
+                    self.next(true);
+                }
+                setTimeout(function() { self.isAutoScrolling = false; }, 600);
+            }, this.autoInterval);
+        },
+        stopAuto() {
+            if (this.autoTimer) { clearInterval(this.autoTimer); this.autoTimer = null; }
+        },
+        pauseAuto() {
+            this.paused = true;
+            this.stopAuto();
+        },
+        resumeAuto() {
+            this.paused = false;
+            this.startAuto();
+        },
+        prev(auto) {
+            if (!this.track) return;
+            this.track.scrollBy({ left: this.scrollStep, behavior: 'smooth' });
+            if (!auto) this.resumeAuto();
+        },
+        next(auto) {
+            if (!this.track) return;
+            this.track.scrollBy({ left: -this.scrollStep, behavior: 'smooth' });
+            if (!auto) this.resumeAuto();
+        }
+    };
+}
 </script>
 
 </body>

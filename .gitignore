@@ -31,3 +31,6 @@ yarn-error.log
 /.devin
 /storage/logs
 /storage/shein_images
+
+# Compiled Blade views
+/storage/framework/views/*.php

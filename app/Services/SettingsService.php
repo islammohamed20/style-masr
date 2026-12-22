@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Setting;
+use Illuminate\Support\Facades\Cache;
 
 class SettingsService extends BaseService
 {
@@ -37,6 +38,8 @@ class SettingsService extends BaseService
                     ["value" => $value]
                 );
             }
+
+            Cache::forget("setting:{$key}");
         }
     }
 }

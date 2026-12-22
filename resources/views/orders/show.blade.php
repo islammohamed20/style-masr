@@ -3,15 +3,15 @@
 @section('title', __('messages.orders.order_details') . ' #' . $order->order_number . ' - ' . config('app.name'))
 
 @section('content')
-<div class="py-10 bg-[#FFF9EC] min-h-screen">
+<div class="py-10 bg-ivory min-h-screen">
     <div class="container-custom">
         <div class="max-w-4xl mx-auto">
             
             <div class="flex items-center gap-4 mb-8">
-                <a href="{{ route('orders.index') }}" class="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-600 hover:text-[#C9A84C] transition">
+                <a href="{{ route('orders.index') }}" class="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-600 hover:text-ink transition">
                     <i class="fas fa-arrow-right"></i>
                 </a>
-                <h1 class="text-2xl font-bold text-[#1A1A1A] font-poppins">{{ __('messages.orders.order_details') }} #{{ $order->order_number }}</h1>
+                <h1 class="text-2xl font-bold text-ink font-poppins">{{ __('messages.orders.order_details') }} #{{ $order->order_number }}</h1>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -47,11 +47,18 @@
                         <div class="space-y-4">
                             @foreach($order->items as $item)
                                 <div class="flex gap-4 items-center">
-                                    <div class="w-20 h-24 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
+                                    <div class="w-20 h-24 bg-gray-100 rounded-sm overflow-hidden flex-shrink-0">
                                         @if($item->product && $item->product->primaryImage)
-                                            <img src="{{ asset('storage/' . $item->product->primaryImage->thumbnail_path) }}" alt="{{ $item->product_name }}" class="w-full h-full object-cover">
+                                            @php
+                                                $imgPath = $item->product->primaryImage->thumbnail_path
+                                                    ?: $item->product->primaryImage->image_path;
+                                                $imgSrc = str_starts_with($imgPath, 'http')
+                                                    ? $imgPath
+                                                    : asset('storage/' . ltrim($imgPath, '/'));
+                                            @endphp
+                                            <img src="{{ $imgSrc }}" alt="{{ $item->product_name }}" class="w-full h-full object-cover" onerror="this.style.display='none'">
                                         @else
-                                            <div class="w-full h-full flex items-center justify-center text-gray-400">
+                                            <div class="w-full h-full flex items-center justify-center text-muted-300">
                                                 <i class="fas fa-image text-2xl"></i>
                                             </div>
                                         @endif
@@ -59,17 +66,17 @@
                                     <div class="flex-grow">
                                         <h3 class="font-bold text-gray-900 text-sm md:text-base">
                                             @if($item->product)
-                                                <a href="{{ route('products.show', $item->product->slug) }}" class="hover:text-[#C9A84C] transition">{{ $item->product_name }}</a>
+                                                <a href="{{ route('products.show', $item->product->slug) }}" class="hover:text-ink transition">{{ $item->product_name }}</a>
                                             @else
                                                 {{ $item->product_name }}
                                             @endif
                                         </h3>
-                                        @if($item->variant)
+                                        @if(localized($item->variant, 'name'))
                                             <p class="text-sm text-gray-500 mt-1">{{ __('messages.product.variant') }}: {{ localized($item->variant, 'name') }}</p>
                                         @endif
                                         <div class="flex justify-between items-center mt-2">
-                                            <p class="text-sm font-bold text-gray-600">الكمية: {{ $item->quantity }}</p>
-                                            <p class="font-bold text-[#1A1A1A]">{{ number_format($item->unit_price, 2) }} ج.م</p>
+                                            <p class="text-sm font-bold text-gray-600">@if($item->variant_label){{ $item->variant_label }} · @endif{{ __('messages.ui.qty') }}: {{ $item->quantity }}</p>
+                                            <p class="font-bold text-ink">{{ money($item->price) }}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -89,26 +96,26 @@
                         <div class="space-y-3 text-sm">
                             <div class="flex justify-between text-gray-600">
                                 <span>{{ __('messages.orders.subtotal') }}</span>
-                                <span>{{ number_format($order->subtotal, 2) }} ج.م</span>
+                                <span>{{ money($order->subtotal) }}</span>
                             </div>
                             <div class="flex justify-between text-gray-600">
                                 <span>{{ __('messages.orders.shipping_fee') }}</span>
-                                <span>{{ number_format($order->shipping_cost, 2) }} ج.م</span>
+                                <span>{{ money($order->shipping_cost) }}</span>
                             </div>
-                            @if($order->discount_amount > 0)
+                            @if($order->discount > 0)
                             <div class="flex justify-between text-green-600 font-bold">
-                                <span>الخصم</span>
-                                <span>-{{ number_format($order->discount_amount, 2) }} ج.م</span>
+                                <span>{{ __('messages.cart.discount') }}</span>
+                                <span>-{{ money($order->discount) }}</span>
                             </div>
                             @endif
                             <div class="flex justify-between text-gray-600">
                                 <span>{{ __('messages.orders.tax') }}</span>
-                                <span>{{ number_format($order->tax_amount, 2) }} ج.م</span>
+                                <span>{{ money($order->tax) }}</span>
                             </div>
                             <hr class="border-gray-200 my-2">
-                            <div class="flex justify-between items-center text-lg font-bold text-[#1A1A1A]">
+                            <div class="flex justify-between items-center text-lg font-bold text-ink">
                                 <span>{{ __('messages.orders.total_amount') }}</span>
-                                <span>{{ number_format($order->total_amount, 2) }} ج.م</span>
+                                <span>{{ money($order->total) }}</span>
                             </div>
                         </div>
                     </div>
@@ -117,9 +124,9 @@
                     <div class="card p-6">
                         <h2 class="text-lg font-bold text-gray-900 mb-4 border-b border-gray-100 pb-3">{{ __('messages.orders.shipping_details') }}</h2>
                         <div class="text-sm text-gray-700 space-y-2">
-                            <p class="font-bold text-[#1A1A1A]"><i class="fas fa-user me-2 text-gray-400"></i> {{ $order->shipping_name }}</p>
-                            <p><i class="fas fa-phone me-2 text-gray-400"></i> <span dir="ltr">{{ $order->shipping_phone }}</span></p>
-                            <p class="leading-relaxed"><i class="fas fa-map-marker-alt me-2 text-gray-400"></i> {{ $order->shipping_address }}, {{ $order->shipping_city }}</p>
+                            <p class="font-bold text-ink"><i class="fas fa-user me-2 text-muted-300"></i> {{ trim($order->shipping_first_name . " " . $order->shipping_last_name) }}</p>
+                            <p><i class="fas fa-phone me-2 text-muted-300"></i> <span dir="ltr">{{ $order->shipping_phone }}</span></p>
+                            <p class="leading-relaxed"><i class="fas fa-map-marker-alt me-2 text-muted-300"></i> {{ collect([$order->street_address, $order->area, $order->city, $order->governorate])->filter()->implode(', ') }}</p>
                         </div>
                     </div>
 
@@ -128,7 +135,7 @@
                         <h2 class="text-lg font-bold text-gray-900 mb-4 border-b border-gray-100 pb-3">{{ __('messages.orders.payment_method') }}</h2>
                         <div class="flex items-center gap-3">
                             <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-                                @if($order->payment_method == 'cash_on_delivery')
+                                @if(in_array($order->payment_method, ['cod', 'cash_on_delivery']))
                                     <i class="fas fa-money-bill-wave"></i>
                                 @else
                                     <i class="fas fa-credit-card"></i>
@@ -136,14 +143,14 @@
                             </div>
                             <div>
                                 <p class="font-bold text-gray-900">
-                                    @if($order->payment_method == 'cash_on_delivery')
+                                    @if(in_array($order->payment_method, ['cod', 'cash_on_delivery']))
                                         {{ __('messages.orders.cash_on_delivery') }}
                                     @else
                                         {{ __('messages.orders.online_payment') }}
                                     @endif
                                 </p>
                                 <p class="text-xs text-gray-500 mt-1">{{ __('messages.orders.payment_status') }} 
-                                    <span class="font-bold @if($order->payment_status == 'paid') text-green-600 @else text-yellow-600 @endif">
+                                    <span class="font-bold @if($order->payment_status == 'paid') text-green-600 @else text-yellow-700 @endif">
                                         @if($order->payment_status == 'paid') {{ __('messages.orders.paid') }} @else {{ __('messages.orders.unpaid') }} @endif
                                     </span>
                                 </p>

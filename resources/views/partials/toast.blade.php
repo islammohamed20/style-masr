@@ -48,7 +48,7 @@
                 'bg-red-50 border-red-400 text-red-800': toast.type === 'error',
                 'bg-blue-50 border-blue-400 text-blue-800': toast.type === 'info'
             }"
-            class="flex items-start gap-3 border rounded-xl px-4 py-3 shadow-lg pointer-events-auto"
+            class="flex items-start gap-3 border rounded-sm px-4 py-3 shadow-lg pointer-events-auto"
             role="alert"
         >
             {{-- Icon --}}

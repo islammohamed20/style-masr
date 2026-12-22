@@ -28,11 +28,37 @@ use App\Http\Controllers\Admin\AttributeController;
 use App\Http\Controllers\Admin\SheinSyncController;
 use App\Http\Controllers\Admin\SheinApiBrowserController;
 use App\Http\Controllers\Admin\WhatsAppMonitorController;
-use App\Http\Controllers\SheinBrowseController;
 use Illuminate\Support\Facades\Route;
 
 // Frontend Routes
 Route::get("/", [HomeController::class, "index"])->name("home");
+
+// Generate the PWA manifest from the favicon selected in admin settings.
+// This keeps the installed app icon in sync with the site's configured brand.
+Route::get('/pwa-manifest.json', function () {
+    // Installed app (home screen) uses the gold emblem; the browser tab keeps the plain icon.
+    return response()->json([
+        'id' => '/',
+        'name' => 'Style Masr - أزياء عصرية',
+        'short_name' => 'Style Masr',
+        'description' => 'متجر الأزياء الأول في مصر - أحدث صيحات الموضة والأزياء العصرية',
+        'start_url' => '/',
+        'scope' => '/',
+        'display' => 'standalone',
+        'orientation' => 'portrait-primary',
+        'background_color' => '#111111',
+        'theme_color' => '#111111',
+        'lang' => 'ar',
+        'dir' => 'rtl',
+        'icons' => [
+            ['src' => asset('images/app-icon-192.png') . '?v=3', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => asset('images/app-icon-384.png') . '?v=3', 'sizes' => '384x384', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => asset('images/app-icon-512.png') . '?v=3', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => asset('images/app-icon-maskable-192.png') . '?v=3', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ['src' => asset('images/app-icon-maskable-512.png') . '?v=3', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+        ],
+    ])->header('Cache-Control', 'no-cache, no-store, must-revalidate');
+})->name('pwa.manifest');
 
 // Products
 Route::get("/products", [ProductController::class, "index"])->name("products.index");
@@ -47,15 +73,13 @@ Route::delete("/cart", [CartController::class, "clear"])->middleware('throttle:6
 Route::post("/cart/coupon", [CartController::class, "applyCoupon"])->middleware('throttle:20,1')->name("cart.coupon.apply");
 Route::delete("/cart/coupon", [CartController::class, "removeCoupon"])->middleware('throttle:20,1')->name("cart.coupon.remove");
 
-// Shein Products Browsing (OTCommerce API)
-Route::prefix('shein')->name('shein.')->group(function () {
-    Route::get('/', [SheinBrowseController::class, 'index'])->name('browse');
-    Route::get('/product/{itemId}', [SheinBrowseController::class, 'show'])->name('product.show');
-    Route::get('/search-api', [SheinBrowseController::class, 'searchApi'])->name('search.api');
+// The old supplier pages named the supplier: old links lead to the store's own pages
+Route::get('/shein/product/{itemId}', function (string $itemId) {
+    $product = app(\App\Services\StorefrontService::class)->visibleProducts()->where('sku', 'SHEIN-' . $itemId)->first();
 
-    // Add to main cart (merged with Style Masr cart)
-    Route::post('/cart/add', [SheinBrowseController::class, 'addToCart'])->middleware('throttle:60,1')->name('cart.add');
+    return $product ? redirect()->route('products.show', $product->slug) : redirect()->route('products.index');
 });
+Route::redirect('/shein', '/products', 301);
 
 // Reviews (authenticated)
 Route::middleware("auth")->group(function () {
@@ -77,11 +101,20 @@ Route::post('/payment/webhook/{method}', [PaymentCallbackController::class, 'cal
     ->middleware('throttle:120,1')
     ->name('payment.webhook');
 
+// Checkout is open to guests: they confirm their email with a code instead of a password
+Route::get("/checkout", [CheckoutController::class, "index"])->name("checkout.index");
+Route::post("/checkout", [CheckoutController::class, "store"])->middleware('throttle:20,1')->name("checkout.store");
+Route::middleware("guest")->group(function () {
+    Route::get("/checkout/sign-in", [CheckoutController::class, "signIn"])->name("checkout.sign-in");
+    Route::get("/checkout/verify", [CheckoutController::class, "showVerify"])->name("checkout.verify");
+    // One request at a time per session, so a double tap can't place two orders
+    Route::post("/checkout/verify", [CheckoutController::class, "verify"])->middleware('throttle:20,1')->block(30, 30)->name("checkout.verify.submit");
+    Route::post("/checkout/verify/resend", [CheckoutController::class, "resend"])->middleware('throttle:10,1')->name("checkout.verify.resend");
+});
+
 // Authenticated User Routes
 Route::middleware("auth")->group(function () {
     // Checkout
-    Route::get("/checkout", [CheckoutController::class, "index"])->name("checkout.index");
-    Route::post("/checkout", [CheckoutController::class, "store"])->name("checkout.store");
     Route::get("/checkout/success/{order}", [CheckoutController::class, "success"])->name("checkout.success");
 
     // Orders
@@ -162,6 +195,7 @@ Route::prefix("control-style")->name("control-style.")->group(function () {
         // Maintenance Tools
         Route::get("/maintenance", [\App\Http\Controllers\Admin\MaintenanceController::class, "index"])->name("maintenance.index");
         Route::get("/maintenance/system-info", [\App\Http\Controllers\Admin\MaintenanceController::class, "systemInfo"])->name("maintenance.system-info");
+        Route::get("/maintenance/ssh-logs", [\App\Http\Controllers\Admin\MaintenanceController::class, "sshLogs"])->name("maintenance.ssh-logs");
         Route::post("/maintenance/backup/create", [\App\Http\Controllers\Admin\MaintenanceController::class, "createBackup"])->name("maintenance.backup.create");
         Route::post("/maintenance/backup/delete", [\App\Http\Controllers\Admin\MaintenanceController::class, "deleteBackup"])->name("maintenance.backup.delete");
         Route::get("/maintenance/backup/download/{filename}", [\App\Http\Controllers\Admin\MaintenanceController::class, "downloadBackup"])->name("maintenance.backup.download");
@@ -193,6 +227,11 @@ Route::prefix("control-style")->name("control-style.")->group(function () {
 
         // Shein Sync
         Route::get("/shein", [SheinSyncController::class, "index"])->name("shein.index");
+        Route::get("/shein/brightdata-sync", [SheinSyncController::class, "brightdataSync"])->name("shein.brightdata-sync");
+        Route::post("/shein/brightdata-sync/start", [SheinSyncController::class, "startBrightdataSync"])->name("shein.brightdata-sync.start");
+        Route::post("/shein/brightdata-sync/stop", [SheinSyncController::class, "stopBrightdataSync"])->name("shein.brightdata-sync.stop");
+        Route::get("/shein/brightdata-sync/status", [SheinSyncController::class, "brightdataSyncStatus"])->name("shein.brightdata-sync.status");
+        Route::post("/shein/brightdata-sync/{product}/single", [SheinSyncController::class, "brightdataSyncSingle"])->name("shein.brightdata-sync.single");
         Route::get("/shein/categories", [SheinSyncController::class, "showCategories"])->name("shein.categories");
         Route::post("/shein/sync-otcommerce", [SheinSyncController::class, "syncOtCommerceUsage"])->name("shein.sync-otcommerce");
         Route::get("/shein/logs-stream", [SheinSyncController::class, "logsStream"])->name("shein.logs-stream");
@@ -266,7 +305,7 @@ Route::prefix("control-style")->name("control-style.")->group(function () {
 // API route for counts
 Route::get("/api/counts", function () {
     $wishlistCount = auth()->check() ? auth()->user()->wishlists()->count() : 0;
-    $cart = \App\Models\Cart::where("user_id", auth()->id())->orWhere("session_id", session()->getId())->first();
+    $cart = app(\App\Services\CartService::class)->findCart();
     $cartCount = $cart ? $cart->items()->sum("quantity") : 0;
     return response()->json(["wishlist_count" => $wishlistCount, "cart_count" => $cartCount]);
 })->middleware('throttle:100,1')->name('api.counts');

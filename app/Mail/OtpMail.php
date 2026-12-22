@@ -19,9 +19,11 @@ class OtpMail extends Mailable
 
     public function envelope(): Envelope
     {
-        $subject = $this->type === 'login'
-            ? 'رمز التحقق لتسجيل الدخول - Style Masr'
-            : 'رمز التحقق للتسجيل - Style Masr';
+        $subject = match ($this->type) {
+            'login' => 'رمز التحقق لتسجيل الدخول - Style Masr',
+            'checkout' => __('messages.ui.co_mail_subject', ['code' => $this->otp]),
+            default => 'رمز التحقق للتسجيل - Style Masr',
+        };
 
         return new Envelope(subject: $subject);
     }
@@ -29,7 +31,7 @@ class OtpMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.otp',
+            view: $this->type === 'checkout' ? 'emails.checkout-code' : 'emails.otp',
             with: [
                 'otp' => $this->otp,
                 'type' => $this->type,

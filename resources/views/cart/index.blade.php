@@ -2,14 +2,16 @@
 
 @section('title', __('messages.cart.title') . ' - Style Masr')
 
+@section('body_bg', 'bg-ivory')
+
 @section('content')
-<div class="container mx-auto px-4 py-8">
+<div class="container-lux py-5 lg:py-8">
 
     <!-- Page Header -->
     <div class="mb-6">
-        <h1 class="text-2xl font-bold text-gray-900">{{ __('messages.cart.title') }}</h1>
+        <h1 class="text-2xl lg:text-3xl font-extrabold text-ink">{{ __('messages.cart.title') }}</h1>
         @if(isset($cart) && $cart->items->count())
-        <p class="text-sm text-gray-500 mt-1">{{ $cart->items->count() }} {{ $cart->items->count() == 1 ? 'منتج' : __('messages.cart.item_count_plural') }} {{ __('messages.cart.in_cart') }}</p>
+        <p class="text-sm text-gray-500 mt-1">{{ $cart->items->count() }} {{ $cart->items->count() == 1 ? __('messages.ui.one_item') : __('messages.cart.item_count_plural') }} {{ __('messages.cart.in_cart') }}</p>
         @endif
     </div>
 
@@ -45,7 +47,7 @@
                 })->values();
             @endphp
             {{-- Swipe-to-delete container (mobile) --}}
-            <div class="relative overflow-hidden rounded-2xl"
+            <div class="relative overflow-hidden rounded-sm"
                  x-data="{ swipeOffset: 0, swiping: false, startX: 0 }"
                  @touchstart="startX = $event.touches[0].clientX; swiping = true"
                  @touchmove.prevent="if(swiping) { let diff = startX - $event.touches[0].clientX; swipeOffset = Math.max(0, Math.min(80, diff)); }"
@@ -80,15 +82,13 @@
                             {{-- Product Image --}}
                             <div class="shrink-0">
                                 @if($isShein)
-                                <a href="{{ $item->shein_url ?? '#' }}" target="_blank" rel="noopener noreferrer">
                                     <img
                                         src="{{ $item->shein_image }}"
-                                        alt="{{ $item->shein_name ?? 'منتج شي إن' }}"
+                                        alt="{{ $item->shein_name ?? __('messages.ui.one_item') }}"
                                         loading="lazy"
                                         decoding="async"
-                                        class="w-24 h-24 rounded-xl object-cover border border-gray-100"
+                                        class="w-24 h-24 rounded-sm object-cover border border-gray-100"
                                     >
-                                </a>
                                 @elseif($item->product && $item->product->primaryImage)
                                 @php
                                     $imgPath = $item->product->primaryImage->thumbnail_path ?? $item->product->primaryImage->image_path;
@@ -97,14 +97,14 @@
                                 <a href="{{ route('products.show', $item->product->slug ?? '#') }}">
                                     <img
                                         src="{{ $imgUrl }}"
-                                        alt="{{ localized($item->product, 'name') ?? 'منتج' }}"
+                                        alt="{{ localized($item->product, 'name') ?? __('messages.ui.one_item') }}"
                                         loading="lazy"
                                         decoding="async"
-                                        class="w-24 h-24 rounded-xl object-cover border border-gray-100"
+                                        class="w-24 h-24 rounded-sm object-cover border border-gray-100"
                                     >
                                 </a>
                                 @else
-                                <div class="w-24 h-24 rounded-xl bg-gray-100 flex items-center justify-center border border-gray-100">
+                                <div class="w-24 h-24 rounded-sm bg-gray-100 flex items-center justify-center border border-gray-100">
                                     <i class="fas fa-image text-gray-300 text-2xl"></i>
                                 </div>
                                 @endif
@@ -113,8 +113,8 @@
                             {{-- Product Details --}}
                             <div class="flex-1 min-w-0">
                                 @if($isShein)
-                                <span class="inline-block bg-gradient-to-r from-orange-500 to-pink-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full mb-1">
-                                    شي إن
+                                <span class="inline-block bg-sale text-white text-[10px] font-bold px-2 py-0.5 rounded-full mb-1">
+                                    {{ __('messages.ui.special_order') }}
                                 </span>
                                 @if($item->shein_color)
                                 <span class="inline-block bg-gray-100 text-gray-700 text-[10px] font-semibold px-2 py-0.5 rounded-full mb-1">
@@ -127,14 +127,13 @@
                                     {{-- Name + Variant --}}
                                     <div class="flex-1 min-w-0">
                                         @if($isShein)
-                                        <a href="{{ $item->shein_url ?? '#' }}" target="_blank" rel="noopener noreferrer"
-                                           class="font-semibold text-gray-900 hover:text-primary-600 transition line-clamp-2 leading-snug">
-                                            {{ $item->shein_name ?? 'منتج شي إن' }}
-                                        </a>
+                                        <span class="font-semibold text-gray-900 line-clamp-2 leading-snug">
+                                            {{ $item->shein_name ?? __('messages.ui.one_item') }}
+                                        </span>
                                         @else
                                         <a href="{{ route('products.show', $item->product->slug ?? '#') }}"
-                                           class="font-semibold text-gray-900 hover:text-primary-600 transition line-clamp-2 leading-snug">
-                                            {{ localized($item->product, 'name') ?? 'منتج' }}
+                                           class="font-semibold text-gray-900 hover:text-ink transition line-clamp-2 leading-snug">
+                                            {{ localized($item->product, 'name') ?? __('messages.ui.one_item') }}
                                         </a>
                                         @endif
                                         @if(!$isShein && $item->variant)
@@ -146,12 +145,14 @@
                                                 }
                                             }
                                         @endphp
+                                        @if(localized($item->variant, 'name'))
                                         <p class="text-sm text-gray-500 mt-1">
                                             <span class="inline-flex items-center gap-1">
-                                                <i class="fas fa-tag text-xs text-gray-400"></i>
+                                                <i class="fas fa-tag text-xs text-muted-300"></i>
                                                 {{ localized($item->variant, 'name') ?? '' }}
                                             </span>
                                         </p>
+                                        @endif
                                         @if(!empty($variantLabels))
                                         <div class="mt-1 flex flex-wrap gap-1.5">
                                             @foreach($variantLabels as $label)
@@ -164,10 +165,10 @@
                                         @if(!$isShein && !$item->variant && ($item->shein_color || $item->shein_size))
                                         <div class="mt-1 flex flex-wrap gap-1.5">
                                             @if($item->shein_color)
-                                            <span class="px-2 py-0.5 text-[11px] rounded-full bg-gray-100 text-gray-600">اللون: {{ $item->shein_color }}</span>
+                                            <span class="px-2 py-0.5 text-[11px] rounded-full bg-gray-100 text-gray-600">{{ __('messages.ui.color') }}: {{ $item->shein_color }}</span>
                                             @endif
                                             @if($item->shein_size)
-                                            <span class="px-2 py-0.5 text-[11px] rounded-full bg-gray-100 text-gray-600">المقاس: {{ $item->shein_size }}</span>
+                                            <span class="px-2 py-0.5 text-[11px] rounded-full bg-gray-100 text-gray-600">{{ __('messages.ui.size') }}: {{ $item->shein_size }}</span>
                                             @endif
                                         </div>
                                         @endif
@@ -175,13 +176,13 @@
 
                                     {{-- Remove Button (desktop) --}}
                                     <form action="{{ route('cart.remove', $item) }}" method="POST"
-                                          onsubmit="return confirm('هل تريد ' + __('messages.cart.coupon_remove') + ' هذا المنتج من السلة؟');"
+                                          onsubmit="return confirm(@js(__('messages.ui.confirm_remove')))"
                                           class="shrink-0">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit"
                                                 title="{{ __('messages.cart.remove') }}"
-                                                class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition">
+                                                class="w-8 h-8 flex items-center justify-center rounded-sm text-muted-300 hover:text-red-500 hover:bg-red-50 transition">
                                             <i class="fas fa-trash-alt text-sm"></i>
                                         </button>
                                     </form>
@@ -192,11 +193,11 @@
 
                                     {{-- Unit Price --}}
                                     <div class="text-sm text-gray-500">
-                                        <span class="text-xs text-gray-400 block">{{ __('messages.cart.unit_price') }}</span>
+                                        <span class="text-xs text-muted-300 block">{{ __('messages.cart.unit_price') }}</span>
                                         @if($isShein)
                                         <span class="font-medium text-gray-700">{{ number_format($item->price, 2) }} USD</span>
                                         @else
-                                        <span class="font-medium text-gray-700">{{ number_format($item->price) }} ج.م</span>
+                                        <span class="font-medium text-gray-700">{{ money($item->price) }}</span>
                                         @endif
                                     </div>
 
@@ -204,22 +205,22 @@
                                     @if(!$isShein)
                                     <div class="text-sm text-gray-500"
                                          x-data="{ qty: {{ $item->quantity }}, loading: false }">
-                                        <span class="text-xs text-gray-400 block mb-1">{{ __('messages.cart.quantity') }}</span>
+                                        <span class="text-xs text-muted-300 block mb-1">{{ __('messages.cart.quantity') }}</span>
                                         <div class="flex items-center gap-2">
                                             <button type="button"
                                                     @click="if(qty > 1) { qty--; updateQty({{ $item->id }}, qty, $el) }"
                                                     :disabled="loading || qty <= 1"
-                                                    class="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-600 hover:border-primary-500 hover:text-primary-600 transition disabled:opacity-40 disabled:cursor-not-allowed font-bold">
+                                                    class="w-8 h-8 rounded-sm border border-gray-200 flex items-center justify-center text-gray-600 hover:border-ink hover:text-ink transition disabled:opacity-40 disabled:cursor-not-allowed font-bold">
                                                 -
                                             </button>
                                             <span x-text="qty" class="w-8 text-center font-semibold text-gray-800"></span>
                                             <button type="button"
                                                     @click="qty++; updateQty({{ $item->id }}, qty, $el)"
                                                     :disabled="loading"
-                                                    class="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-600 hover:border-primary-500 hover:text-primary-600 transition disabled:opacity-40 font-bold">
+                                                    class="w-8 h-8 rounded-sm border border-gray-200 flex items-center justify-center text-gray-600 hover:border-ink hover:text-ink transition disabled:opacity-40 font-bold">
                                                 +
                                             </button>
-                                            <span x-show="loading" class="text-xs text-gray-400">
+                                            <span x-show="loading" class="text-xs text-muted-300">
                                                 <i class="fas fa-spinner fa-spin"></i>
                                             </span>
                                         </div>
@@ -227,20 +228,20 @@
                                     @else
                                     {{-- Shein items - show quantity as read-only --}}
                                     <div class="text-sm text-gray-500">
-                                        <span class="text-xs text-gray-400 block mb-1">{{ __('messages.cart.quantity') }}</span>
-                                        <span class="px-3 py-1 bg-gray-100 rounded-lg font-semibold text-gray-800">{{ $item->quantity }}</span>
+                                        <span class="text-xs text-muted-300 block mb-1">{{ __('messages.cart.quantity') }}</span>
+                                        <span class="px-3 py-1 bg-gray-100 rounded-sm font-semibold text-gray-800">{{ $item->quantity }}</span>
                                     </div>
                                     @endif
 
                                     {{-- Subtotal --}}
                                     <div class="text-sm me-auto">
-                                        <span class="text-xs text-gray-400 block">{{ __('messages.cart.total') }}</span>
+                                        <span class="text-xs text-muted-300 block">{{ __('messages.cart.total') }}</span>
                                         @if($isShein)
                                         <span data-item-subtotal="{{ $item->id }}"
-                                              class="font-bold text-primary-600 text-base">{{ number_format($item->subtotal, 2) }} USD</span>
+                                              class="font-bold text-ink text-base">{{ number_format($item->subtotal, 2) }} USD</span>
                                         @else
                                         <span data-item-subtotal="{{ $item->id }}"
-                                              class="font-bold text-primary-600 text-base">{{ number_format($item->subtotal) }} ج.م</span>
+                                              class="font-bold text-ink text-base">{{ money($item->subtotal) }}</span>
                                         @endif
                                     </div>
 
@@ -259,7 +260,7 @@
             {{-- Continue Shopping Link --}}
             <div class="pt-2">
                 <a href="{{ route('products.index') }}"
-                   class="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary-600 transition">
+                   class="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-ink transition">
                     <i class="fas fa-arrow-right text-xs"></i>
                     {{ __('messages.cart.continue_shopping') }}
                 </a>
@@ -270,7 +271,7 @@
 
         {{-- ===== Order Summary Column ===== --}}
         <div class="w-full lg:w-1/3">
-            <div class="card p-6 lg:sticky lg:top-24">
+            <div class="card p-6 lg:sticky lg:top-[84px]">
 
                 <h2 class="text-lg font-bold text-gray-900 mb-5 pb-4 border-b border-gray-100">{{ __('messages.cart.order_summary') }}</h2>
 
@@ -286,15 +287,15 @@
                     {{-- Local Products Subtotal --}}
                     @if($localItems->count() > 0)
                     <div class="flex items-center justify-between">
-                        <span class="text-gray-600">منتجات Style Masr</span>
-                        <span class="font-medium text-gray-800">{{ number_format($localSubtotal) }} ج.م</span>
+                        <span class="text-gray-600">{{ __('messages.ui.store_items') }}</span>
+                        <span class="font-medium text-gray-800">{{ money($localSubtotal) }}</span>
                     </div>
                     @endif
 
                     {{-- Shein Products Subtotal --}}
                     @if($sheinItems->count() > 0)
                     <div class="flex items-center justify-between">
-                        <span class="text-gray-600">منتجات شي إن</span>
+                        <span class="text-gray-600">{{ __('messages.ui.special_items') }}</span>
                         <span class="font-medium text-gray-800">{{ number_format($sheinSubtotal, 2) }} USD</span>
                     </div>
                     @endif
@@ -304,7 +305,7 @@
                         <span class="text-gray-600">{{ __('messages.cart.subtotal') }}</span>
                         <div class="text-left">
                             @if($localItems->count() > 0)
-                            <div class="font-medium text-gray-800">{{ number_format($localSubtotal) }} ج.م</div>
+                            <div class="font-medium text-gray-800">{{ money($localSubtotal) }}</div>
                             @endif
                             @if($sheinItems->count() > 0)
                             <div class="font-medium text-gray-800">{{ number_format($sheinSubtotal, 2) }} USD</div>
@@ -321,13 +322,13 @@
                             <span class="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-mono">{{ $cart->coupon->code }}</span>
                             @endif
                         </span>
-                        <span data-cart-discount class="font-medium">- {{ number_format($cart->discount) }} ج.م</span>
+                        <span data-cart-discount class="font-medium">- {{ money($cart->discount) }}</span>
                     </div>
 
                     {{-- Shipping --}}
                     <div class="flex items-center justify-between">
                         <span class="text-gray-600">{{ __('messages.cart.shipping') }}</span>
-                        <span class="text-gray-500 text-xs">{{ __('messages.cart.calculated_at_checkout') }}</span>
+                        <span class="text-gray-500 text-sm">{{ __('messages.cart.calculated_at_checkout') }}</span>
                     </div>
 
                     {{-- Divider --}}
@@ -336,7 +337,7 @@
                             <span class="font-bold text-gray-900 text-base">{{ __('messages.cart.total') }}</span>
                             <div class="text-left">
                                 @if($localItems->count() > 0)
-                                <span data-cart-total-egp class="font-bold text-primary-600 text-xl">{{ number_format($cart->total) }} ج.م</span>
+                                <span data-cart-total-egp class="font-bold text-ink text-xl">{{ money($cart->total) }}</span>
                                 @endif
                                 @if($sheinItems->count() > 0)
                                 <div class="font-bold text-orange-600 text-lg">{{ number_format($sheinSubtotal, 2) }} USD</div>
@@ -357,10 +358,10 @@
                                @keydown.enter.prevent="applyCoupon()">
                         <button type="button" @click="applied ? removeCoupon() : applyCoupon()"
                                 :disabled="loading || (!applied && !code.trim())"
-                                class="text-sm py-2 px-4 rounded-xl font-semibold transition disabled:opacity-40"
+                                class="text-sm py-2 px-4 rounded-sm font-semibold transition disabled:opacity-40"
                                 :class="applied ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'btn-primary'">
                             <span x-show="loading"><i class="fas fa-spinner fa-spin"></i></span>
-                            <span x-show="!loading" x-text="applied ? __('messages.cart.coupon_remove') : 'تطبيق'"></span>
+                            <span x-show="!loading" x-text="applied ? @js(__('messages.cart.coupon_remove')) : @js(__('messages.ui.apply'))"></span>
                         </button>
                     </div>
                     <p x-show="message" x-text="message" class="text-xs mt-1.5"
@@ -378,17 +379,17 @@
 
                 {{-- Clear Cart Button --}}
                 <div class="mt-3 text-center">
-                    <form action="{{ route('cart.clear') }}" method="POST" onsubmit="return confirm('هل تريد ' + __('messages.cart.clear_cart') + ' بالكامل؟');">
+                    <form action="{{ route('cart.clear') }}" method="POST" onsubmit="return confirm(@js(__('messages.ui.confirm_clear')))">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="text-xs text-gray-400 hover:text-red-500 transition underline">
+                        <button type="submit" class="text-xs text-muted-300 hover:text-red-500 transition underline">
                             {{ __('messages.cart.clear_cart') }}
                         </button>
                     </form>
                 </div>
 
                 {{-- Trust Badges --}}
-                <div class="mt-4 flex items-center justify-center gap-4 text-xs text-gray-400">
+                <div class="mt-4 flex items-center justify-center gap-4 text-xs text-muted-300">
                     <span class="flex items-center gap-1">
                         <i class="fas fa-shield-alt text-green-500"></i>
                         {{ __('messages.cart.secure_payment') }}
@@ -398,7 +399,7 @@
                         {{ __('messages.cart.easy_return') }}
                     </span>
                     <span class="flex items-center gap-1">
-                        <i class="fas fa-truck text-primary-500"></i>
+                        <i class="fas fa-truck text-ink"></i>
                         {{ __('messages.cart.fast_shipping') }}
                     </span>
                 </div>
@@ -413,14 +414,14 @@
          class="p-4"
          style="position: fixed; inset: 0; z-index: 99999; display: none; align-items: center; justify-content: center;">
         <div onclick="closeVariantPicker()" style="position:absolute; inset:0; background: rgba(0,0,0,.45);"></div>
-        <div class="relative rounded-2xl bg-white shadow-2xl p-5" style="width: min(520px, 92vw); max-height: 86vh; overflow: auto;">
+        <div class="relative rounded-sm bg-white shadow-2xl p-5" style="width: min(520px, 92vw); max-height: 86vh; overflow: auto;">
             <div class="flex items-center justify-between mb-3">
-                <h3 class="text-lg font-bold text-gray-900">اختيار المتغير</h3>
-                <button type="button" onclick="closeVariantPicker()" class="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-500">
+                <h3 class="text-lg font-bold text-gray-900">{{ __('messages.ui.pick_variant') }}</h3>
+                <button type="button" onclick="closeVariantPicker()" class="w-8 h-8 rounded-sm hover:bg-gray-100 text-gray-500">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <p class="text-sm text-gray-500 mb-3">اختاري اللون/المقاس قبل إضافة قطعة جديدة.</p>
+            <p class="text-sm text-gray-500 mb-3">{{ __('messages.ui.pick_variant_hint') }}</p>
             <div id="variant-picker-options" class="space-y-2 max-h-72 overflow-auto"></div>
         </div>
     </div>
@@ -435,12 +436,12 @@
     @else
 
     {{-- ===== Empty Cart State ===== --}}
-    <div class="bg-white rounded-2xl shadow-soft p-12 text-center max-w-md mx-auto">
+    <div class="panel px-6 py-16 text-center">
         <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <i class="fas fa-shopping-cart text-gray-300 text-4xl"></i>
         </div>
         <h3 class="text-xl font-bold text-gray-900 mb-2">{{ __('messages.cart.empty') }}</h3>
-        <p class="text-gray-500 mb-8">لم تقومي بإضافة أي منتج بعد.<br>اكتشفي أحدث تشكيلاتنا!</p>
+        <p class="text-gray-500 mb-8">{{ __('messages.ui.bag_empty_hint') }}</p>
         <a href="{{ route('products.index') }}" class="btn-primary inline-block">
             <i class="fas fa-shopping-bag me-2"></i>
             {{ __('messages.cart.shop_now') }}
@@ -490,7 +491,7 @@ function couponApp() {
             })
             .catch(() => {
                 this.loading = false;
-                this.message = 'حدث خطأ، حاول مرة أخرى';
+                this.message = @js(__('messages.ui.error_try_again'));
                 this.success = false;
             });
         },
@@ -511,7 +512,7 @@ function couponApp() {
                 this.message = '';
                 document.querySelectorAll('[data-cart-total-egp]').forEach(el => el.textContent = data.total_formatted);
                 document.querySelectorAll('[data-cart-subtotal]').forEach(el => el.textContent = data.subtotal_formatted);
-                document.querySelectorAll('[data-cart-discount]').forEach(el => el.textContent = '0 ج.م');
+                document.querySelectorAll('[data-cart-discount]').forEach(el => el.textContent = @js(money(0)));
                 const discountRow = document.getElementById('discount-row');
                 if (discountRow) discountRow.classList.add('hidden');
             })
@@ -550,8 +551,8 @@ function renderVariantOptions() {
 
     if (!usableVariants.length) {
         const empty = document.createElement('div');
-        empty.className = 'rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700';
-        empty.textContent = 'لا توجد متغيرات متاحة حالياً لهذا المنتج.';
+        empty.className = 'rounded-sm border border-amber-200 bg-ivory px-3 py-2 text-sm text-ink';
+        empty.textContent = @js(__('messages.ui.no_variants'));
         wrap.appendChild(empty);
         return;
     }
@@ -562,7 +563,7 @@ function renderVariantOptions() {
 
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `w-full text-start rounded-xl border px-3 py-2 transition ${isCurrent ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-primary-300'}`;
+        btn.className = `w-full text-start rounded-sm border px-3 py-2 transition ${isCurrent ? 'border-ink bg-ivory' : 'border-gray-200 hover:border-line-strong'}`;
 
         const row = document.createElement('div');
         row.className = 'flex items-center justify-between gap-2';
@@ -570,7 +571,7 @@ function renderVariantOptions() {
         const info = document.createElement('div');
         const name = document.createElement('div');
         name.className = 'text-sm font-semibold text-gray-800';
-        name.textContent = variant.name || 'متغير';
+        name.textContent = variant.name || @js(__('messages.ui.variant'));
         info.appendChild(name);
 
         if (labels) {
@@ -584,8 +585,8 @@ function renderVariantOptions() {
 
         if (isCurrent) {
             const current = document.createElement('span');
-            current.className = 'text-xs text-primary-600 font-bold';
-            current.textContent = 'الحالي';
+            current.className = 'text-xs text-ink font-bold';
+            current.textContent = @js(__('messages.ui.current'));
             row.appendChild(current);
         }
 

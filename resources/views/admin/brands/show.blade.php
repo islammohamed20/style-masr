@@ -6,8 +6,8 @@
         <div class="admin-card-header">
             <h3 class="text-lg font-bold text-gray-900">{{ $brand->name_ar }}</h3>
             <div class="action-group">
-                <a href="{{ route(''control-style.brands.edit'', $brand) }}" class="btn-primary btn-primary-gold"><i class="fas fa-edit"></i> تعديل</a>
-                <a href="{{ route(''control-style.brands.index'') }}" class="btn-outline"><i class="fas fa-arrow-right"></i> رجوع</a>
+                <a href="{{ route('control-style.brands.edit', $brand) }}" class="btn-primary btn-primary-gold"><i class="fas fa-edit"></i> تعديل</a>
+                <a href="{{ route('control-style.brands.index') }}" class="btn-outline"><i class="fas fa-arrow-right"></i> رجوع</a>
             </div>
         </div>
         <div class="admin-card-body">

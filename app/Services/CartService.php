@@ -6,18 +6,38 @@ use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class CartService extends BaseService
 {
-    public function getOrCreateCart(): Cart
+    /** Session key holding the guest's cart id. Unlike the session id, it survives sign-in. */
+    public const GUEST_CART_KEY = "guest_cart_id";
+
+    /**
+     * The current visitor's cart, or null if they don't have one yet.
+     */
+    public function findCart(): ?Cart
     {
         if (Auth::check()) {
-            $cart = Cart::where("user_id", Auth::id())->first();
-        } else {
-            $sessionId = session()->getId();
-            $cart = Cart::where("session_id", $sessionId)->first();
+            return Cart::where("user_id", Auth::id())->first();
         }
+
+        $guestCartId = session(self::GUEST_CART_KEY);
+        $cart = $guestCartId ? Cart::whereNull("user_id")->find($guestCartId) : null;
+        $cart ??= Cart::whereNull("user_id")->where("session_id", session()->getId())->first();
+
+        if ($cart) {
+            session([self::GUEST_CART_KEY => $cart->id]);
+        }
+
+        return $cart;
+    }
+
+    public function getOrCreateCart(): Cart
+    {
+        $cart = $this->findCart();
 
         if (!$cart) {
             $cart = Cart::create([
@@ -28,9 +48,67 @@ class CartService extends BaseService
                 "total" => 0,
                 "expires_at" => now()->addDays(7),
             ]);
+
+            if (!Auth::check()) {
+                session([self::GUEST_CART_KEY => $cart->id]);
+            }
         }
 
         return $cart;
+    }
+
+    /**
+     * Move the cart filled before sign-in into the user's account.
+     */
+    public function mergeGuestCart(User $user): void
+    {
+        $guestCartId = session(self::GUEST_CART_KEY);
+
+        DB::transaction(function () use ($user, $guestCartId) {
+            // The lock stops parallel requests right after sign-in from merging twice.
+            $guestCart = Cart::whereNull("user_id")->lockForUpdate()->find($guestCartId);
+            if (!$guestCart) {
+                return;
+            }
+
+            $userCart = Cart::where("user_id", $user->id)->lockForUpdate()->first();
+            if (!$userCart) {
+                $guestCart->update(["user_id" => $user->id, "session_id" => null]);
+                return;
+            }
+
+            foreach ($guestCart->items as $item) {
+                $existing = $userCart->items()
+                    ->where("product_id", $item->product_id)
+                    ->where("product_variant_id", $item->product_variant_id)
+                    ->where("is_shein", $item->is_shein)
+                    ->where("shein_item_id", $item->shein_item_id)
+                    ->where("shein_color", $item->shein_color)
+                    ->where("shein_size", $item->shein_size)
+                    ->first();
+
+                if ($existing) {
+                    // The guest price is the more recent of the two.
+                    $quantity = $existing->quantity + $item->quantity;
+                    $existing->update([
+                        "quantity" => $quantity,
+                        "price" => $item->price,
+                        "subtotal" => $item->price * $quantity,
+                    ]);
+                } else {
+                    $item->update(["cart_id" => $userCart->id]);
+                }
+            }
+
+            if (!$userCart->coupon_id && $guestCart->coupon_id) {
+                $userCart->update(["coupon_id" => $guestCart->coupon_id]);
+            }
+
+            $guestCart->delete();
+            $this->updateTotals($userCart->refresh());
+        });
+
+        session()->forget(self::GUEST_CART_KEY);
     }
 
     public function addItem(Product $product, int $quantity, ?ProductVariant $variant = null, array $options = []): array

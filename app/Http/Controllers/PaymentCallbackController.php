@@ -11,104 +11,88 @@ use Illuminate\Support\Facades\Log;
 
 class PaymentCallbackController extends Controller
 {
-    public function __construct(private PaymentService $paymentService)
-    {
-    }
+    public function __construct(private PaymentService $paymentService) {}
 
+    /**
+     * Paymob calls this twice: from its server (POST), and by sending the customer's browser back (GET).
+     */
     public function callback(Request $request, string $method)
     {
         $method = strtolower($method);
-        if (!in_array($method, ['paymob', 'fawry', 'cod'], true)) {
-            return response()->json(['success' => false, 'message' => 'Unsupported payment method'], 400);
+        $verification = $method === 'paymob' ? $this->paymentService->verifyCallback($method, $request->all()) : [];
+
+        // Nothing changes for a callback that can't be proven genuine.
+        if (! ($verification['valid'] ?? false)) {
+            Log::warning('Payment callback refused', ['method' => $method, 'reason' => $verification['message'] ?? 'unsupported']);
+
+            return $this->respond($request, null, 'failed', 400);
         }
 
-        $payload = $request->all();
+        $order = Order::where('order_number', $verification['order_number'])->where('payment_method', $method)->first();
 
-        $verification = $this->paymentService->verifyCallback($method, $payload);
-        $orderNumber = $this->extractOrderNumber($method, $payload, $verification);
+        if (! $order) {
+            Log::warning('Payment callback order not found', ['method' => $method, 'order_number' => $verification['order_number']]);
 
-        if (!$orderNumber) {
-            Log::warning('Payment callback missing order identifier', [
-                'method' => $method,
-                'payload' => $payload,
-            ]);
-
-            return response()->json(['success' => false, 'message' => 'Order identifier is missing'], 422);
+            return $this->respond($request, null, 'failed', 404);
         }
 
-        $order = Order::where('order_number', $orderNumber)->first();
-        if (!$order) {
-            Log::warning('Payment callback order not found', [
-                'method' => $method,
-                'order_number' => $orderNumber,
-            ]);
+        $status = $verification['status'];
 
-            return response()->json(['success' => false, 'message' => 'Order not found'], 404);
+        if ($status === 'paid' && round($verification['amount'], 2) < round((float) $order->total, 2)) {
+            Log::error('Payment callback amount is less than the order total', ['order_number' => $order->order_number, 'amount' => $verification['amount']]);
+            $status = 'failed';
         }
 
-        // Prevent race conditions and duplicate status updates from repeated callbacks.
-        $lockKey = sprintf('payment-callback:%s:%s', $method, $orderNumber);
-        $lock = Cache::lock($lockKey, 10);
+        // Both calls can arrive together: let one of them make the change.
+        Cache::lock("payment-callback:{$order->id}", 10)->get(fn () => $this->record($order->refresh(), $status));
 
-        if ($lock->get()) {
-            try {
-                if (($verification['success'] ?? false) && ($verification['status'] ?? null) === 'paid') {
-                    if ($order->payment_status !== 'paid') {
-                        $order->payment_status = 'paid';
-                        $statusChanged = false;
-                        if ($order->status === 'pending') {
-                            $order->status = 'confirmed';
-                            $order->confirmed_at = now();
-                            $statusChanged = true;
-                        }
-                        $order->save();
-
-                        if ($statusChanged && $order->phone) {
-                            try {
-                                app(WhatsAppService::class)->sendByEvent('order.confirmed', $order->phone, [
-                                    'customer_name' => $order->first_name . ' ' . $order->last_name,
-                                    'order_number' => $order->order_number,
-                                    'total' => number_format((float) $order->total, 2),
-                                ]);
-                            } catch (\Throwable $e) {
-                                Log::channel('whatsapp')->warning('Failed to send WhatsApp payment confirmation', [
-                                    'order_id' => $order->id,
-                                    'error' => $e->getMessage(),
-                                ]);
-                            }
-                        }
-                    }
-                } else {
-                    if ($order->payment_status === 'pending') {
-                        $order->payment_status = 'failed';
-                        $order->save();
-                    }
-                }
-            } finally {
-                $lock->release();
-            }
-        } else {
-            return response()->json(['success' => true, 'status' => $order->payment_status]);
-        }
-
-        return response()->json([
-            'success' => (bool) ($verification['success'] ?? false),
-            'status' => $verification['status'] ?? 'failed',
-        ]);
+        return $this->respond($request, $order->refresh(), $status);
     }
 
-    private function extractOrderNumber(string $method, array $payload, array $verification): ?string
+    private function record(Order $order, string $status): void
     {
-        if ($method === 'paymob') {
-            return $payload['merchant_order_id']
-                ?? data_get($payload, 'obj.order.merchant_order_id')
-                ?? data_get($verification, 'order_number');
+        if ($order->payment_status === 'paid' || $status === 'pending') {
+            return;
         }
 
-        if ($method === 'fawry') {
-            return $payload['merchantRefNum'] ?? data_get($verification, 'order_number');
+        if ($status !== 'paid') {
+            $order->update(['payment_status' => 'failed']);
+
+            return;
         }
 
-        return null;
+        $confirmed = $order->status === 'pending';
+        $order->payment_status = 'paid';
+        if ($confirmed) {
+            $order->status = 'confirmed';
+            $order->confirmed_at = now();
+        }
+        $order->save();
+
+        if ($confirmed && $order->phone) {
+            try {
+                app(WhatsAppService::class)->sendByEvent('order.confirmed', $order->phone, [
+                    'customer_name' => $order->first_name.' '.$order->last_name,
+                    'order_number' => $order->order_number,
+                    'total' => number_format((float) $order->total, 2),
+                ]);
+            } catch (\Throwable $e) {
+                Log::channel('whatsapp')->warning('Failed to send WhatsApp payment confirmation', [
+                    'order_id' => $order->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+    }
+
+    private function respond(Request $request, ?Order $order, string $status, int $code = 200)
+    {
+        if ($request->isMethod('GET')) {
+            return $order
+                ? redirect()->route('checkout.success', $order)
+                : redirect()->route('home')->with('error', __('messages.ui.pay_not_confirmed'));
+        }
+
+        return response()->json(['success' => $status === 'paid', 'status' => $order?->payment_status ?? $status], $code);
     }
 }

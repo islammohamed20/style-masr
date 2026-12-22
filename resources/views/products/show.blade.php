@@ -5,20 +5,20 @@
 @push('styles')
 <style>
 .thumb-btn        { transition: border-color .2s, box-shadow .2s; }
-.thumb-btn.active { border-color: #b8860b; box-shadow: 0 0 0 3px rgba(184,134,11,.18); }
+.thumb-btn.active { border-color: #111; box-shadow: none; }
 .main-img         { transition: opacity .3s ease; }
 .main-img.loading { opacity: 0; }
 .chip             { transition: all .15s; }
-.chip.selected    { background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
-.chip:not(.selected):hover { border-color:#888; }
+.chip.selected    { background:#111; color:#fff; border-color:#111; }
+.chip:not(.selected):hover { border-color:#111; }
 .chip.out-of-stock { opacity:.4; cursor:not-allowed; text-decoration:line-through; }
-@media(min-width:1024px){ .product-sticky { position:sticky; top:80px; } }
+@media(min-width:1024px){ .product-sticky { position:sticky; top:92px; } }
 .thin-scroll::-webkit-scrollbar       { width:4px; height:4px; }
 .thin-scroll::-webkit-scrollbar-track { background:#f1f1f1; }
 .thin-scroll::-webkit-scrollbar-thumb { background:#ccc; border-radius:4px; }
 .tab-btn { position:relative; }
-.tab-btn.active::after { content:''; position:absolute; bottom:-1px; right:0; left:0; height:2px; background:#b8860b; border-radius:2px; }
-.star-filled { color:#f59e0b; }
+.tab-btn.active::after { content:''; position:absolute; bottom:-1px; right:0; left:0; height:3px; background:#111; }
+.star-filled { color:#F5A300; }
 .star-empty  { color:#d1d5db; }
 </style>
 @endpush
@@ -26,22 +26,26 @@
 @section('content')
 
 {{-- BREADCRUMB --}}
-<div class="bg-white border-b border-gray-100">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-        <nav class="flex items-center gap-2 text-sm text-gray-500 flex-wrap" dir="rtl">
-            <a href="{{ route('home') }}" class="hover:text-gray-800 transition">{{ __('messages.nav.home') }}</a>
-            <i class="fas fa-chevron-left text-[9px] text-gray-300"></i>
-            @if($product->category)
-                <a href="{{ route('products.index', ['category' => $product->category->slug]) }}" class="hover:text-gray-800 transition">{{ $product->category->name_ar }}</a>
-                <i class="fas fa-chevron-left text-[9px] text-gray-300"></i>
-            @endif
-            <span class="text-gray-800 font-medium truncate max-w-[200px] lg:max-w-none">{{ localized($product, 'name') }}</span>
-        </nav>
-    </div>
+@php
+    $isAr = app()->getLocale() === 'ar';
+    $L = fn ($arr, $key) => $isAr ? ($arr[$key . '_ar'] ?? '') : (($arr[$key . '_en'] ?? null) ?: ($arr[$key . '_ar'] ?? ''));
+    $curPre = $isAr ? '' : 'EGP ';
+    $curPost = $isAr ? ' ج.م' : '';
+@endphp
+<div class="container-lux pt-4 hidden md:block">
+    <nav class="flex items-center gap-2 text-sm text-muted min-w-0" aria-label="Breadcrumb">
+        <a href="{{ route('home') }}" class="hover:text-ink transition">{{ __('messages.ui.home') }}</a>
+        <span class="text-muted-300">/</span>
+        @if($product->category)
+            <a href="{{ route('products.index', ['category' => $product->category->slug]) }}" class="hover:text-ink transition">{{ localized($product->category, 'name') }}</a>
+            <span class="text-muted-300">/</span>
+        @endif
+        <span class="text-ink truncate min-w-0">{{ localized($product, 'name') }}</span>
+    </nav>
 </div>
 
-<div class="bg-gray-50 min-h-screen">
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
+<div class="min-h-screen">
+<div class="container-lux pt-0 md:pt-4 pb-6 lg:pb-10">
 
 @php
     $allImages = collect();
@@ -88,29 +92,29 @@
     basePrice:   {{ (float)$product->price }},
     baseSale:    {{ $product->sale_price ? (float)$product->sale_price : 'null' }},
     firstVariant: null,
-    isSheinProduct: @js(str_starts_with($product->sku, 'SHEIN-')),
+    isImported: @js(str_starts_with($product->sku, 'SHEIN-')),
     productId: {{ $product->id }},
+    productSlug: @js($product->slug),
+    priceRange:  @js($priceRange ?? null),
 })">
 
 {{-- 2-column grid --}}
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14 items-start" dir="rtl">
+<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-4 lg:gap-10 items-start">
 
     {{-- ====== GALLERY ====== --}}
     <div class="flex flex-col gap-3">
 
         {{-- Main image container --}}
-        <div class="relative group bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 aspect-[4/5] cursor-zoom-in"
+        <div class="relative group bg-ivory-100 overflow-hidden aspect-[3/4] lg:aspect-auto lg:h-[min(760px,calc(100vh-190px))] cursor-zoom-in -mx-3 sm:mx-0 sm:rounded-sm"
              @click="lightboxOpen = true">
 
             {{-- Badges --}}
-            <div class="absolute top-3 right-3 z-10 flex flex-col gap-2 pointer-events-none">
-                @if($product->sale_price)
-                <span class="bg-red-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-sm">
-                    {{ __('messages.product.save') }} {{ $product->discount_percentage }}%
-                </span>
+            <div class="absolute top-4 start-4 z-10 flex flex-col items-start gap-2 pointer-events-none">
+                @if($product->discount_percentage)
+                <span class="badge-sale">{{ __('messages.ui.discount_off', ['percent' => (int) $product->discount_percentage]) }}</span>
                 @endif
-                @if($product->is_new ?? false)
-                <span class="bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-sm">{{ __('messages.products.new') }}</span>
+                @if($product->is_new && $product->created_at?->gt(now()->subDays(30)))
+                <span class="badge-new">{{ __('messages.ui.new_badge') }}</span>
                 @endif
             </div>
 
@@ -119,14 +123,14 @@
             @if($firstImg)
             <img :src="images[activeIndex]?.url ?? '{{ $firstImg }}'"
                  :alt="images[activeIndex]?.alt ?? '{{ addslashes(localized($product, 'name')) }}'"
-                 class="w-full h-full object-cover object-center main-img transition-transform duration-500 group-hover:scale-[1.02]"
+                 class="w-full h-full object-cover object-center main-img"
                  :class="{ loading: imgLoading }"
                  @load="imgLoading = false"
                  loading="eager" decoding="async">
             @else
             <div class="w-full h-full flex flex-col items-center justify-center text-gray-300">
                 <i class="fas fa-camera text-5xl mb-3"></i>
-                <span class="text-sm">لا توجد صورة</span>
+                <span class="text-sm">{{ __('messages.ui.no_image') }}</span>
             </div>
             @endif
 
@@ -134,19 +138,19 @@
             <template x-if="images.length > 1">
                 <div>
                     <button type="button" @click.stop="prevImage()"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/80 hover:bg-white rounded-full shadow-md flex items-center justify-center text-gray-700 transition opacity-0 group-hover:opacity-100">
-                        <i class="fas fa-chevron-right text-sm"></i>
+                            class="absolute end-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/90 hover:bg-white flex items-center justify-center text-ink transition md:opacity-0 group-hover:opacity-100" aria-label="Previous">
+                        <i class="fas fa-chevron-right text-xs rtl:rotate-180 ltr:rotate-180"></i>
                     </button>
                     <button type="button" @click.stop="nextImage()"
-                            class="absolute start-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/80 hover:bg-white rounded-full shadow-md flex items-center justify-center text-gray-700 transition opacity-0 group-hover:opacity-100">
-                        <i class="fas fa-chevron-left text-sm"></i>
+                            class="absolute start-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/90 hover:bg-white flex items-center justify-center text-ink transition md:opacity-0 group-hover:opacity-100" aria-label="Next">
+                        <i class="fas fa-chevron-left text-xs rtl:rotate-180 ltr:rotate-180"></i>
                     </button>
                     {{-- Dots --}}
                     <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
                         <template x-for="(img, i) in images" :key="i">
                             <button type="button" @click.stop="goToImage(i)"
-                                    :class="activeIndex === i ? 'bg-white w-5' : 'bg-white/50 w-2'"
-                                    class="h-2 rounded-full transition-all duration-300"></button>
+                                    :class="activeIndex === i ? 'bg-ink w-6' : 'bg-ink/25 w-3'"
+                                    class="h-[2px] transition-all duration-300"></button>
                         </template>
                     </div>
                 </div>
@@ -160,7 +164,7 @@
             <button type="button"
                     @click="goToImage({{ $idx }})"
                     :class="activeIndex === {{ $idx }} ? 'active' : ''"
-                    class="thumb-btn flex-shrink-0 w-16 h-16 lg:w-20 lg:h-20 rounded-xl overflow-hidden border-2 border-gray-200 focus:outline-none">
+                    class="thumb-btn flex-shrink-0 w-16 h-20 lg:w-[72px] lg:h-[96px] rounded-[6px] overflow-hidden border-2 border-transparent focus:outline-none">
                 <img src="{{ $img['thumb'] }}" alt="{{ $img['alt'] }}" loading="lazy"
                      class="w-full h-full object-cover">
             </button>
@@ -173,21 +177,21 @@
 
 
     {{-- ====== DETAILS ====== --}}
-    <div class="product-sticky flex flex-col gap-6 lg:gap-7">
+    <div class="product-sticky flex flex-col gap-5">
 
         {{-- Header Area --}}
         <div class="flex flex-col gap-3">
             @if($product->brand)
-            <a href="{{ route('products.index', ['brand' => $product->brand->slug]) }}" class="text-sm font-bold text-amber-600 hover:text-amber-700 uppercase tracking-wide flex items-center gap-1.5 transition w-fit">
+            <a href="{{ route('products.index', ['brand' => $product->brand->slug]) }}" class="text-sm font-bold underline underline-offset-4 w-fit">
                 {{ localized($product->brand, 'name') }}
             </a>
             @endif
 
-            <h1 class="text-2xl lg:text-4xl font-extrabold text-gray-900 leading-tight">{{ localized($product, 'name') }}</h1>
+            <h1 class="text-lg lg:text-[22px] font-bold leading-relaxed">{{ localized($product, 'name') }}</h1>
 
             <div class="flex flex-wrap items-center gap-y-2 gap-x-4 mt-1 text-sm">
-                @if($product->rating)
-                <div class="flex items-center gap-1.5 border-l border-gray-200 pl-4">
+                @if($product->rating > 0 && ($product->reviews_count ?? 0) > 0)
+                <div class="flex items-center gap-1.5 border-e border-line pe-4">
                     <div class="flex gap-0.5">
                         @for($i = 1; $i <= 5; $i++)
                         <i class="fas fa-star text-[11px] {{ $i <= round($product->rating) ? 'star-filled' : 'star-empty' }}"></i>
@@ -196,40 +200,61 @@
                     <span class="text-gray-500 text-xs font-semibold">({{ $product->reviews_count ?? $product->approvedReviews?->count() ?? 0 }})</span>
                 </div>
                 @endif
-                @if($product->sku)
-                <span class="text-gray-500 text-xs font-medium {{ $product->rating ? 'border-l border-gray-200 pl-4' : '' }}">كود: <span class="font-mono text-gray-900">{{ $product->sku }}</span></span>
+                @if($product->sku && !str_starts_with($product->sku, 'SHEIN-'))
+                <span class="text-muted text-xs border-e border-line pe-4">{{ __('messages.ui.sku') }}: <span class="text-ink" dir="ltr">{{ $product->sku }}</span></span>
                 @endif
-                <div class="flex items-center gap-2 text-xs font-bold {{ ($product->stock_quantity ?? 0) > 0 ? 'text-emerald-600' : 'text-red-500' }}">
-                    <span class="relative flex h-2.5 w-2.5">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 {{ ($product->stock_quantity ?? 0) > 0 ? 'bg-emerald-400' : 'bg-red-400' }}"></span>
-                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 {{ ($product->stock_quantity ?? 0) > 0 ? 'bg-emerald-500' : 'bg-red-500' }}"></span>
+                <div class="flex items-center gap-2 text-xs font-medium"
+                     :class="(isImported && liveStock !== null)
+                        ? (liveStock ? 'text-emerald-600' : 'text-red-500')
+                        : ({{ ($product->stock_quantity ?? 0) > 0 ? 'true' : 'false' }} ? 'text-emerald-600' : 'text-red-500')">
+                    <span class="relative flex h-1.5 w-1.5">
+                        <span class="hidden"
+                              :class="(isImported && liveStock !== null)
+                                ? (liveStock ? 'bg-emerald-400' : 'bg-red-400')
+                                : ({{ ($product->stock_quantity ?? 0) > 0 ? 'true' : 'false' }} ? 'bg-emerald-400' : 'bg-red-400')"></span>
+                        <span class="relative inline-flex rounded-full h-1.5 w-1.5"
+                              :class="(isImported && liveStock !== null)
+                                ? (liveStock ? 'bg-emerald-500' : 'bg-red-500')
+                                : ({{ ($product->stock_quantity ?? 0) > 0 ? 'true' : 'false' }} ? 'bg-emerald-500' : 'bg-red-500')"></span>
                     </span>
-                    {{ ($product->stock_quantity ?? 0) > 0 ? __('messages.product.in_stock') : __('messages.product.out_of_stock') }}
+                    <template x-if="isImported && liveStockLoading && liveStock === null">
+                        <span>{{ __('messages.ui.checking_stock') }}</span>
+                    </template>
+                    <template x-if="isImported && !liveStockLoading && liveStock !== null">
+                        <span x-text="liveStock ? @js(__('messages.ui.available')) : @js(__('messages.ui.unavailable'))"></span>
+                    </template>
+                    <template x-if="!isImported || liveStock === null">
+                        <span>{{ ($product->stock_quantity ?? 0) > 0 ? __('messages.product.in_stock') : __('messages.product.out_of_stock') }}</span>
+                    </template>
                 </div>
             </div>
         </div>
 
         {{-- Price & Desc --}}
-        <div class="flex flex-col gap-4 py-5 border-y border-gray-100">
-            <div class="flex items-end gap-4">
-                <span class="text-4xl lg:text-5xl font-black text-gray-900 tracking-tight" x-text="displayPrice + ' ج.م'">
-                    {{ number_format($product->sale_price ?? $product->price) }} ج.م
+        <div class="flex flex-col gap-3 pb-5 border-b border-line">
+            <div class="flex items-baseline flex-wrap gap-x-3">
+                <span class="text-[28px] lg:text-[32px] leading-tight font-extrabold tabular-nums" :class="displayOldPrice ? 'text-sale' : 'text-ink'" x-text="@js($curPre) + displayPrice + @js($curPost)">
+                    @if($priceRange && $priceRange['min'] != $priceRange['max'])
+                        {{ money($priceRange['min']) }} – {{ money($priceRange['max']) }}
+                    @else
+                        {{ money($product->sale_price ?? $product->price) }}
+                    @endif
                 </span>
                 <template x-if="displayOldPrice">
-                    <span class="text-xl text-gray-400 line-through mb-1.5 font-medium" x-text="displayOldPrice + ' ج.م'"></span>
+                    <span class="text-base text-muted-300 line-through tabular-nums" x-text="@js($curPre) + displayOldPrice + @js($curPost)"></span>
                 </template>
-                @if($product->sale_price && !$product->variants->count())
-                <span class="mb-2 text-xs font-bold bg-red-100 text-red-700 px-3 py-1 rounded-full border border-red-200">خصم {{ $product->discount_percentage }}%</span>
+                @if($product->discount_percentage && !$product->variants->count())
+                <span class="badge-sale">{{ __('messages.ui.discount_off', ['percent' => (int) $product->discount_percentage]) }}</span>
                 @endif
             </div>
 
             @if(localized($product, 'short_description'))
-            <p class="text-gray-500 text-base leading-relaxed">{{ localized($product, 'short_description') }}</p>
+            <p class="text-muted text-[15px] leading-7">{{ localized($product, 'short_description') }}</p>
             @endif
         </div>
 
         {{-- FORM --}}
-        <form action="{{ route('cart.add') }}" method="POST" class="flex flex-col gap-6" @submit.prevent="handleAddToCart($event)" data-alpine-form>
+        <form id="product-form" action="{{ route('cart.add') }}" method="POST" class="flex flex-col gap-5 scroll-mt-32" @submit.prevent="handleAddToCart($event)" data-alpine-form>
             @csrf
             <input type="hidden" name="product_id" value="{{ $product->id }}">
             <input type="hidden" name="variant_id" :value="selectedVariant">
@@ -241,43 +266,44 @@
             <div class="space-y-4">
                 @foreach($productAttrGroups as $group)
                 <div>
-                    <label class="text-sm font-semibold text-gray-800 block mb-2">
-                        {{ $group['name_ar'] }}
-                        <span class="font-normal text-amber-700 text-xs me-1" x-text="selectedAttrLabels[{{ $group['id'] }}] ? '— ' + selectedAttrLabels[{{ $group['id'] }}] : ''"></span>
-                        @if($group['type'] !== 'color' && str_contains(strtolower($group['name_ar'] ?? ''), 'مقاس'))
-                        <a href="#" @click.prevent="sizeGuideOpen = true" class="text-xs text-[#C9A84C] hover:underline font-normal me-2">دليل المقاسات</a>
+                    <div class="flex items-center justify-between mb-3 text-sm">
+                        <p class="font-medium text-ink">
+                            {{ $L($group, 'name') }}<span class="font-normal text-muted ms-1" x-text="selectedAttrLabels[{{ $group['id'] }}] ? ': ' + selectedAttrLabels[{{ $group['id'] }}] : ''"></span>
+                        </p>
+                        @if($group['type'] !== 'color' && (str_contains(strtolower($group['name_ar'] ?? ''), 'مقاس') || str_contains(strtolower($group['name_en'] ?? ''), 'size')))
+                        <a href="#" @click.prevent="sizeGuideOpen = true" class="text-xs text-muted underline underline-offset-4 hover:text-ink">{{ __('messages.ui.size_guide') }}</a>
                         @endif
-                    </label>
+                    </div>
                     @if($group['type'] === 'color')
                     {{-- Color circles --}}
                     <div class="flex flex-wrap gap-2.5">
                         @foreach($group['values'] as $valId => $val)
                         @if(!empty($val['color_code']))
                         <button type="button"
-                                @click="selectAttribute({{ $group['id'] }}, {{ $valId }}, '{{ $val['value_ar'] }}')"
+                                @click="selectAttribute({{ $group['id'] }}, {{ $valId }}, @js($L($val, 'value')))"
                                 x-show="isValueAvailable({{ $group['id'] }}, {{ $valId }})"
                                 :disabled="!isValueAvailable({{ $group['id'] }}, {{ $valId }})"
                                 :class="[
                                     selectedAttrs[{{ $group['id'] }}] === {{ $valId }}
-                                        ? 'ring-2 ring-offset-2 ring-[#C9A84C] scale-110'
-                                        : 'ring-1 ring-offset-1 ring-gray-300 hover:scale-105',
+                                        ? 'ring-1 ring-offset-[3px] ring-ink'
+                                        : 'ring-1 ring-offset-0 ring-black/10 hover:ring-ink/40',
                                     !isValueAvailable({{ $group['id'] }}, {{ $valId }}) ? 'opacity-30 cursor-not-allowed line-through' : ''
                                 ]"
-                                class="w-9 h-9 rounded-full transition-all duration-200 shadow-sm focus:outline-none flex-shrink-0"
+                                class="w-10 h-10 rounded-full transition-all duration-200 focus:outline-none flex-shrink-0"
                                 style="background: {{ $val['color_code'] }}"
-                                title="{{ $val['value_ar'] }}">
+                                title="{{ $L($val, 'value') }}" aria-label="{{ $L($val, 'value') }}">
                         </button>
                         @else
                         <button type="button"
-                                @click="selectAttribute({{ $group['id'] }}, {{ $valId }}, '{{ $val['value_ar'] }}')"
+                                @click="selectAttribute({{ $group['id'] }}, {{ $valId }}, @js($L($val, 'value')))"
                                 x-show="isValueAvailable({{ $group['id'] }}, {{ $valId }})"
                                 :disabled="!isValueAvailable({{ $group['id'] }}, {{ $valId }})"
                                 :class="[
                                     selectedAttrs[{{ $group['id'] }}] === {{ $valId }} ? 'selected' : '',
                                     !isValueAvailable({{ $group['id'] }}, {{ $valId }}) ? 'opacity-40 cursor-not-allowed' : ''
                                 ]"
-                                class="chip px-4 py-2 rounded-xl border-2 border-gray-200 text-sm font-semibold bg-white focus:outline-none">
-                            {{ $val['value_ar'] }}
+                                class="chip min-w-[54px] min-h-[44px] justify-center px-4 py-2 text-[15px] focus:outline-none">
+                            {{ $L($val, 'value') }}
                         </button>
                         @endif
                         @endforeach
@@ -287,15 +313,15 @@
                     <div class="flex flex-wrap gap-2">
                         @foreach($group['values'] as $valId => $val)
                         <button type="button"
-                                @click="selectAttribute({{ $group['id'] }}, {{ $valId }}, '{{ $val['value_ar'] }}')"
+                                @click="selectAttribute({{ $group['id'] }}, {{ $valId }}, @js($L($val, 'value')))"
                                 x-show="isValueAvailable({{ $group['id'] }}, {{ $valId }})"
                                 :disabled="!isValueAvailable({{ $group['id'] }}, {{ $valId }})"
                                 :class="[
                                     selectedAttrs[{{ $group['id'] }}] === {{ $valId }} ? 'selected' : '',
                                     !isValueAvailable({{ $group['id'] }}, {{ $valId }}) ? 'opacity-40 cursor-not-allowed line-through' : ''
                                 ]"
-                                class="chip px-4 py-2 rounded-xl border-2 border-gray-200 text-sm font-semibold bg-white focus:outline-none">
-                            {{ $val['value_ar'] }}
+                                class="chip min-w-[54px] min-h-[44px] justify-center px-4 py-2 text-[15px] focus:outline-none">
+                            {{ $L($val, 'value') }}
                         </button>
                         @endforeach
                     </div>
@@ -309,8 +335,8 @@
                 {{-- Loading state --}}
                 <div x-show="liveLoading" class="space-y-3">
                     <div class="flex items-center gap-2 text-sm text-gray-500">
-                        <i class="fas fa-spinner fa-spin text-[#C9A84C]"></i>
-                        <span>جاري تحميل الألوان والمقاسات...</span>
+                        <i class="fas fa-spinner fa-spin text-muted"></i>
+                        <span>{{ __('messages.ui.loading_options') }}</span>
                     </div>
                     <div class="flex gap-2 animate-pulse">
                         <div class="w-9 h-9 rounded-full bg-gray-200"></div>
@@ -320,23 +346,22 @@
                 </div>
 
                 {{-- Error state --}}
-                <div x-show="liveError && !liveLoading" class="text-sm text-gray-400 bg-gray-50 rounded-xl p-3">
+                <div x-show="liveError && !liveLoading" class="text-sm text-muted-300 bg-gray-50 rounded-xl p-3">
                     <i class="fas fa-info-circle me-1"></i>
                     <span x-text="liveError"></span>
                 </div>
 
                 {{-- Live colors --}}
                 <div x-show="!liveLoading && liveColors.length > 0">
-                    <label class="text-sm font-semibold text-gray-800 block mb-2">
-                        اللون
-                        <span class="font-normal text-amber-700 text-xs me-1" x-text="liveSelectedColor ? '— ' + liveSelectedColor : ''"></span>
-                    </label>
+                    <p class="text-sm font-medium text-ink mb-3">
+                        {{ __('messages.ui.color') }}<span class="font-normal text-muted ms-1" x-text="liveSelectedColor ? ': ' + liveSelectedColor : ''"></span>
+                    </p>
                     <div class="flex flex-wrap gap-2.5">
                         <template x-for="(color, idx) in liveColors" :key="idx">
                             <button type="button"
                                     @click="selectLiveColor(idx)"
-                                    :class="liveSelectedColorIdx === idx ? 'ring-2 ring-offset-2 ring-[#C9A84C] scale-110' : 'ring-1 ring-offset-1 ring-gray-300 hover:scale-105'"
-                                    class="w-9 h-9 rounded-full transition-all duration-200 shadow-sm focus:outline-none flex-shrink-0 overflow-hidden"
+                                    :class="liveSelectedColorIdx === idx ? 'ring-1 ring-offset-[3px] ring-ink' : 'ring-1 ring-black/10 hover:ring-ink/40'"
+                                    class="w-11 h-11 rounded-full transition-all duration-200 focus:outline-none flex-shrink-0 overflow-hidden"
                                     :title="color">
                                 <img x-show="liveColorImages[idx]" :src="liveColorImages[idx]" class="w-full h-full object-cover" :alt="color">
                                 <div x-show="!liveColorImages[idx]" class="w-full h-full bg-gray-200 flex items-center justify-center text-[8px] font-bold text-gray-600" x-text="color.substring(0,2)"></div>
@@ -347,18 +372,21 @@
 
                 {{-- Live sizes --}}
                 <div x-show="!liveLoading && liveSizes.length > 0">
-                    <label class="text-sm font-semibold text-gray-800 block mb-2">
-                        المقاس
-                        <span class="font-normal text-amber-700 text-xs me-1" x-text="liveSelectedSize ? '— ' + liveSelectedSize : ''"></span>
-                        <a href="#" @click.prevent="sizeGuideOpen = true" class="text-xs text-[#C9A84C] hover:underline font-normal me-2">دليل المقاسات</a>
-                    </label>
+                    <div class="flex items-center justify-between mb-3 text-sm">
+                        <p class="font-medium text-ink">{{ __('messages.ui.size') }}<span class="font-normal text-muted ms-1" x-text="liveSelectedSize ? ': ' + liveSelectedSize : ''"></span></p>
+                        <a href="#" @click.prevent="sizeGuideOpen = true" class="text-xs text-muted underline underline-offset-4 hover:text-ink">{{ __('messages.ui.size_guide') }}</a>
+                    </div>
                     <div class="flex flex-wrap gap-2">
                         <template x-for="(size, idx) in liveSizes" :key="idx">
                             <button type="button"
                                     @click="selectLiveSize(idx)"
-                                    :class="liveSelectedSizeIdx === idx ? 'selected' : ''"
-                                    class="chip px-4 py-2 rounded-xl border-2 border-gray-200 text-sm font-semibold bg-white focus:outline-none">
-                                <span x-text="size"></span>
+                                    :disabled="size && size.available === false"
+                                    :class="[
+                                        liveSelectedSizeIdx === idx ? 'selected' : '',
+                                        (size && size.available === false) ? 'opacity-40 line-through cursor-not-allowed bg-gray-100' : ''
+                                    ]"
+                                    class="chip min-w-[54px] min-h-[44px] justify-center px-4 py-2 text-[15px] focus:outline-none">
+                                <span x-text="typeof size === 'object' ? size.name : size"></span>
                             </button>
                         </template>
                     </div>
@@ -366,93 +394,74 @@
             </div>
             @endif
 
-            <p x-show="validationMessage" x-text="validationMessage" class="text-sm font-semibold text-red-600"></p>
+            <p x-show="validationMessage" x-text="validationMessage" class="text-sm text-sale"></p>
 
 {{-- Qty + Add to cart --}}
             {{-- Quantity selector --}}
-            <div class="flex items-center gap-3">
-                <span class="text-sm font-semibold text-gray-700">الكمية:</span>
-                <div class="flex items-center bg-gray-50 border border-gray-200 rounded-xl overflow-hidden shadow-sm h-11">
-                    <button type="button" @click="qty = Math.max(1, qty - 1)"
-                            class="w-11 h-full flex items-center justify-center text-gray-500 hover:bg-gray-200 hover:text-gray-900 transition text-xl font-light">
+            <div class="flex items-center gap-4">
+                <span class="text-sm font-medium text-ink">{{ __('messages.ui.quantity') }}</span>
+                <div class="flex items-center border border-line-strong rounded-[6px] h-11">
+                    <button type="button" @click="qty = Math.max(1, qty - 1)" aria-label="-"
+                            class="w-11 h-full flex items-center justify-center text-muted hover:text-ink transition text-lg font-light">
                         −
                     </button>
-                    <span x-text="qty" class="w-10 text-center font-bold text-gray-900 text-base select-none"></span>
-                    <button type="button" @click="qty++"
-                            class="w-11 h-full flex items-center justify-center text-gray-500 hover:bg-gray-200 hover:text-gray-900 transition text-xl font-light">
+                    <span x-text="qty" class="w-10 text-center text-ink text-sm tabular-nums select-none"></span>
+                    <button type="button" @click="qty++" aria-label="+"
+                            class="w-11 h-full flex items-center justify-center text-muted hover:text-ink transition text-lg font-light">
                         +
                     </button>
                 </div>
             </div>
 
             {{-- CTA Buttons row --}}
-            <div class="flex flex-wrap sm:flex-nowrap items-stretch gap-3">
+            <div class="grid grid-cols-[1fr_auto] gap-3">
 
                 {{-- Add to Cart --}}
-                <button type="submit"
-                        class="btn-cart flex-1 bg-gray-900 hover:bg-black active:scale-[.98] text-white font-bold h-14 px-5 rounded-xl transition-all shadow-md hover:shadow-xl hover:shadow-gray-900/20 flex items-center justify-center gap-3 text-base focus:outline-none">
-                    <i class="fas fa-shopping-bag"></i>
-                    {{ __('messages.product.add_to_cart') }}
-                </button>
-
-                {{-- Buy Now --}}
-                <button type="button"
-                        @click="handleBuyNow($event)"
-                        class="flex-1 bg-[#C9A84C] hover:bg-[#A88A3A] active:scale-[.98] text-white font-bold h-14 px-5 rounded-xl transition-all shadow-md hover:shadow-xl hover:shadow-[#C9A84C]/30 flex items-center justify-center gap-3 text-base focus:outline-none">
-                    <i class="fas fa-bolt"></i>
-                    اشتري الآن
+                <button type="submit" class="btn-cart btn-primary h-14 text-base">
+                    {{ __('messages.ui.add_to_bag') }}
                 </button>
 
                 {{-- Wishlist --}}
                 @auth
-                <button type="button"
-                        @click="toggleWishlist($event)"
-                        class="w-14 h-14 flex-shrink-0 rounded-xl border-2 flex items-center justify-center transition-all
-                               {{ $inWishlist ? 'border-red-300 bg-red-50 text-red-500' : 'border-gray-200 bg-white text-gray-400 hover:border-red-300 hover:text-red-500 hover:bg-red-50' }}">
-                    <i class="fas fa-heart text-xl"></i>
+                <button type="button" @click="toggleWishlist($event)" aria-label="{{ __('messages.ui.wishlist') }}"
+                        class="w-14 h-14 flex-shrink-0 rounded-[6px] border flex items-center justify-center transition
+                               {{ $inWishlist ? 'border-ink text-red-500' : 'border-line-strong text-ink hover:border-ink' }}">
+                    <i class="{{ $inWishlist ? 'fas' : 'far' }} fa-heart text-lg"></i>
                 </button>
                 @else
-                <a href="{{ route('login') }}"
-                   class="w-14 h-14 flex-shrink-0 rounded-xl border-2 border-gray-200 bg-white flex items-center justify-center text-gray-400 hover:border-red-300 hover:text-red-500 hover:bg-red-50 transition-all">
-                    <i class="fas fa-heart text-xl"></i>
-                </a>
+                <button type="button" onclick="toggleWishlistAjax('{{ $product->id }}', this)" aria-label="{{ __('messages.ui.wishlist') }}"
+                        class="w-14 h-14 flex-shrink-0 rounded-[6px] border border-line flex items-center justify-center text-ink hover:border-ink transition">
+                    <i class="far fa-heart text-lg"></i>
+                </button>
                 @endauth
+
+                {{-- Buy Now --}}
+                <button type="button" @click="handleBuyNow($event)" class="btn-outline col-span-2 h-14 text-base">
+                    {{ __('messages.ui.buy_now') }}
+                </button>
             </div>
         </form>
 
         {{-- Trust badges --}}
-        <div class="grid grid-cols-3 gap-3 pt-4 border-t border-gray-100 text-center">
-            <div class="flex flex-col items-center gap-1.5">
-                <div class="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center">
-                    <i class="fas fa-shield-alt text-green-600 text-sm"></i>
-                </div>
-                <span class="text-xs text-gray-500 leading-tight">{{ __('messages.product.payment_secure') }}</span>
-            </div>
-            <div class="flex flex-col items-center gap-1.5">
-                <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-                    <i class="fas fa-shipping-fast text-blue-600 text-sm"></i>
-                </div>
-                <span class="text-xs text-gray-500 leading-tight">شحن سريع</span>
-            </div>
-            <div class="flex flex-col items-center gap-1.5">
-                <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
-                    <i class="fas fa-undo-alt text-amber-600 text-sm"></i>
-                </div>
-                <span class="text-xs text-gray-500 leading-tight">{{ __('messages.product.easy_returns') }}</span>
-            </div>
-        </div>
+        <ul class="bg-ivory rounded-sm px-4 py-1.5 text-[15px]">
+            @if(app(\App\Services\Payment\PaymentService::class)->isAvailable('cod'))
+            <li class="flex items-center gap-3 py-2.5"><i class="fas fa-money-bill-wave w-5 text-center text-sm"></i>{{ __('messages.ui.cod') }}</li>
+            @endif
+            <li class="flex items-center gap-3 py-2.5"><i class="fas fa-truck-fast w-5 text-center text-sm"></i>{{ __('messages.ui.ship_free_over', ['amount' => money(\App\Models\Setting::get('free_shipping_threshold', 500))]) }}</li>
+            <li class="flex items-center gap-3 py-2.5"><i class="fas fa-rotate-left w-5 text-center text-sm"></i>{{ __('messages.ui.returns_14') }}</li>
+        </ul>
 
         {{-- Share --}}
-        <div class="flex items-center gap-2 text-xs text-gray-400 pt-1" dir="rtl">
+        <div class="flex items-center gap-2 text-sm text-muted">
             <span>{{ __('messages.product.share') }}:</span>
             <a href="https://wa.me/?text={{ urlencode(localized($product, 'name') . ' - ' . url()->current()) }}"
                target="_blank" rel="noopener"
-               class="w-8 h-8 rounded-full bg-green-500 text-white flex items-center justify-center hover:opacity-90 transition">
+               class="w-11 h-11 rounded-full border border-line-strong text-ink flex items-center justify-center hover:border-ink transition" aria-label="WhatsApp">
                 <i class="fab fa-whatsapp text-sm"></i>
             </a>
             <a href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode(url()->current()) }}"
                target="_blank" rel="noopener"
-               class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center hover:opacity-90 transition">
+               class="w-11 h-11 rounded-full border border-line-strong text-ink flex items-center justify-center hover:border-ink transition" aria-label="Facebook">
                 <i class="fab fa-facebook-f text-xs"></i>
             </a>
         </div>
@@ -465,38 +474,38 @@
 
 
 {{-- ====== TABS ====== --}}
-<div class="mt-10 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden" dir="rtl"
+<div class="mt-8 lg:mt-12"
      x-data="{ activeTab: 'desc' }">
 
-    <div class="flex border-b border-gray-100 overflow-x-auto thin-scroll">
+    <div class="flex lg:justify-center gap-2 border-b border-line overflow-x-auto thin-scroll">
         <button type="button" @click="activeTab = 'desc'"
-                :class="activeTab === 'desc' ? 'active text-gray-900 font-bold' : 'text-gray-500 hover:text-gray-700'"
-                class="tab-btn whitespace-nowrap px-6 py-4 text-sm transition">{{ __('messages.product.description') }}</button>
+                :class="activeTab === 'desc' ? 'active text-ink' : 'text-muted hover:text-ink'"
+                class="tab-btn whitespace-nowrap px-4 lg:px-6 py-3.5 text-base font-bold transition">{{ __('messages.product.description') }}</button>
         @if($product->attributes && $product->attributes->count())
         <button type="button" @click="activeTab = 'specs'"
-                :class="activeTab === 'specs' ? 'active text-gray-900 font-bold' : 'text-gray-500 hover:text-gray-700'"
-                class="tab-btn whitespace-nowrap px-6 py-4 text-sm transition">{{ __('messages.product.specifications') }}</button>
+                :class="activeTab === 'specs' ? 'active text-ink' : 'text-muted hover:text-ink'"
+                class="tab-btn whitespace-nowrap px-4 lg:px-6 py-3.5 text-base font-bold transition">{{ __('messages.product.specifications') }}</button>
         @endif
         <button type="button" @click="activeTab = 'reviews'"
-                :class="activeTab === 'reviews' ? 'active text-gray-900 font-bold' : 'text-gray-500 hover:text-gray-700'"
-                class="tab-btn whitespace-nowrap px-6 py-4 text-sm transition">
+                :class="activeTab === 'reviews' ? 'active text-ink' : 'text-muted hover:text-ink'"
+                class="tab-btn whitespace-nowrap px-4 lg:px-6 py-3.5 text-base font-bold transition">
             {{ __('messages.product.reviews') }}
             @if(($product->approvedReviews?->count() ?? 0) > 0)
-            <span class="me-1 bg-amber-100 text-amber-700 text-xs font-bold px-1.5 py-0.5 rounded-full">{{ $product->approvedReviews->count() }}</span>
+            <span class="ms-1 text-muted">{{ $product->approvedReviews->count() }}</span>
             @endif
         </button>
     </div>
 
-    <div x-show="activeTab === 'desc'" class="p-6 lg:p-8 text-sm text-gray-700 leading-relaxed">
+    <div x-show="activeTab === 'desc'" class="max-w-3xl mx-auto py-6 text-[15px] leading-8">
         @if(localized($product, 'description'))
             {!! nl2br(e(localized($product, 'description'))) !!}
         @else
-            <p class="text-gray-400">{{ __('messages.product.no_description') }}</p>
+            <p class="text-muted-300">{{ __('messages.product.no_description') }}</p>
         @endif
     </div>
 
     @if($product->attributes && $product->attributes->count())
-    <div x-show="activeTab === 'specs'" x-cloak class="p-6 lg:p-8">
+    <div x-show="activeTab === 'specs'" x-cloak class="max-w-3xl mx-auto py-6">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-0">
             @foreach($product->attributes as $attr)
             <div class="flex items-center gap-3 py-3 border-b border-gray-50">
@@ -508,7 +517,7 @@
     </div>
     @endif
 
-    <div x-show="activeTab === 'reviews'" x-cloak class="p-6 lg:p-8">
+    <div x-show="activeTab === 'reviews'" x-cloak class="max-w-3xl mx-auto py-6">
         @if($product->approvedReviews && $product->approvedReviews->count())
         <div class="flex flex-col gap-5">
             @foreach($product->approvedReviews->take(5) as $review)
@@ -518,13 +527,13 @@
                 </div>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap mb-1">
-                        <span class="font-semibold text-gray-800 text-sm">{{ $review->user?->name ?? 'مستخدم' }}</span>
+                        <span class="font-semibold text-gray-800 text-sm">{{ $review->user?->name ?? __('messages.ui.customer') }}</span>
                         <div class="flex gap-0.5">
                             @for($i = 1; $i <= 5; $i++)
                             <i class="fas fa-star text-[10px] {{ $i <= $review->rating ? 'star-filled' : 'star-empty' }}"></i>
                             @endfor
                         </div>
-                        <span class="text-xs text-gray-400 me-auto">{{ $review->created_at->diffForHumans() }}</span>
+                        <span class="text-xs text-muted-300 me-auto">{{ $review->created_at->diffForHumans() }}</span>
                     </div>
                     <p class="text-sm text-gray-600 leading-relaxed">{{ localized($review, 'comment') ?? '' }}</p>
                 </div>
@@ -532,35 +541,32 @@
             @endforeach
         </div>
         @else
-        <div class="text-center py-10 text-gray-400">
+        <div class="text-center py-10 text-muted-300">
             <i class="far fa-comment-dots text-4xl mb-3 block"></i>
             <p class="text-sm">{{ __('messages.product.no_reviews') }}</p>
         </div>
         @endif
-
-        {{-- Related Products inside reviews tab --}}
-        @if($relatedProducts && $relatedProducts->isNotEmpty())
-        <div class="mt-10 pt-8 border-t border-gray-100">
-            <div class="flex items-center justify-between mb-5">
-                <h3 class="text-lg font-bold text-gray-900">{{ __('messages.product.related_products') }}</h3>
-                <a href="{{ route('products.index', ['category' => $product->category?->slug]) }}"
-                   class="text-sm text-amber-700 hover:text-amber-800 flex items-center gap-1.5 transition">
-                    {{ __('messages.home.view_all') }} <i class="fas fa-arrow-left text-xs"></i>
-                </a>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                @foreach($relatedProducts as $rp)
-                @include('partials.product-card', ['product' => $rp])
-                @endforeach
-            </div>
-        </div>
-        @endif
     </div>
 </div>
-    @include("partials.review-form")
 
-</div>
-</div>
+{{-- ====== YOU MAY ALSO LIKE ====== --}}
+@if($relatedProducts && $relatedProducts->isNotEmpty())
+<section class="mt-8 lg:mt-12 bg-ivory -mx-3 sm:mx-0 sm:rounded-sm p-2 sm:p-4 lg:p-5">
+    <div class="section-header">
+        <h2 class="section-title">{{ __('messages.ui.you_may_like') }}</h2>
+        @if($product->category)
+        <a href="{{ route('products.index', ['category' => $product->category->slug]) }}" class="section-link">{{ __('messages.ui.view_all') }}</a>
+        @endif
+    </div>
+    <div class="market-grid md:grid-cols-4">
+        @foreach($relatedProducts->take(4) as $rp)
+            @include('partials.product-card', ['product' => $rp])
+        @endforeach
+    </div>
+</section>
+@endif
+
+    @include("partials.review-form")
 
 
 {{-- ====== LIGHTBOX ====== --}}
@@ -580,7 +586,7 @@
         <i class="fas fa-times"></i>
     </button>
     <img :src="images[activeIndex]?.url ?? '{{ $firstImg }}'"
-         class="max-w-4xl max-h-[90vh] w-full object-contain rounded-xl select-none px-4" @click.stop>
+         class="max-w-4xl max-h-[90vh] w-full object-contain select-none px-4" @click.stop>
     <template x-if="images.length > 1">
         <div>
             <button @click.stop="prevImage()"
@@ -598,105 +604,95 @@
     </template>
 </div>
 
-
-{{-- ====== SIZE GUIDE MODAL ====== --}}
-<div x-show="sizeGuideOpen"
-     x-transition:enter="transition ease-out duration-200"
-     x-transition:enter-start="opacity-0"
-     x-transition:enter-end="opacity-100"
-     x-transition:leave="transition ease-in duration-150"
-     x-transition:leave-start="opacity-100"
-     x-transition:leave-end="opacity-0"
-     @keydown.escape.window="sizeGuideOpen = false"
-     @click.self="sizeGuideOpen = false"
-     class="fixed inset-0 z-[9998] bg-black/60 flex items-center justify-center p-4"
-     style="display:none;">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto thin-scroll" @click.stop dir="rtl">
-        <div class="flex items-center justify-between p-5 border-b border-gray-100 sticky top-0 bg-white z-10">
-            <h3 class="text-base font-bold text-gray-800 flex items-center gap-2">
-                <i class="fas fa-ruler-combined text-amber-600"></i> دليل {{ __('messages.product.size') }}ات
-            </h3>
-            <button @click="sizeGuideOpen = false"
-                    class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 transition">
-                <i class="fas fa-times text-xs"></i>
-            </button>
-        </div>
-        <div class="p-5">
-            <p class="text-sm text-gray-500 mb-4">{{ __('messages.product.size_guide_desc') }}</p>
-            <div class="overflow-x-auto thin-scroll">
-                <table class="w-full text-sm text-center border-collapse">
-                    <thead>
-                        <tr class="bg-gray-50">
-                            <th class="border border-gray-200 px-3 py-2.5 text-right font-semibold text-gray-700">{{ __('messages.product.size') }}</th>
-                            <th class="border border-gray-200 px-3 py-2.5 font-semibold text-gray-700">{{ __('messages.product.bust_cm') }}</th>
-                            <th class="border border-gray-200 px-3 py-2.5 font-semibold text-gray-700">{{ __('messages.product.waist_cm') }}</th>
-                            <th class="border border-gray-200 px-3 py-2.5 font-semibold text-gray-700">{{ __('messages.product.hips_cm') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach([
-                            ['XS','80-84','60-64','86-90'],
-                            ['S', '84-88','64-68','90-94'],
-                            ['M', '88-92','68-72','94-98'],
-                            ['L', '92-96','72-76','98-102'],
-                            ['XL','96-100','76-80','102-106'],
-                            ['XXL','100-104','80-84','106-110'],
-                        ] as [$sz,$ch,$wa,$hi])
-                        <tr class="hover:bg-amber-50 transition">
-                            <td class="border border-gray-200 px-3 py-2.5 font-bold text-right text-gray-800">{{ $sz }}</td>
-                            <td class="border border-gray-200 px-3 py-2.5 text-gray-600">{{ $ch }}</td>
-                            <td class="border border-gray-200 px-3 py-2.5 text-gray-600">{{ $wa }}</td>
-                            <td class="border border-gray-200 px-3 py-2.5 text-gray-600">{{ $hi }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+{{-- ====== SIZE GUIDE MODAL (inside productPage scope) ====== --}}
+    <div x-show="sizeGuideOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @keydown.escape.window="sizeGuideOpen = false"
+         @click.self="sizeGuideOpen = false"
+         class="fixed inset-0 z-[9998] bg-black/60 flex items-center justify-center p-4"
+         style="display:none;">
+        <div class="bg-white shadow-2xl w-full max-w-lg rounded-sm max-h-[85vh] overflow-y-auto thin-scroll" @click.stop>
+            <div class="flex items-center justify-between p-5 border-b border-gray-100 sticky top-0 bg-white z-10">
+                <h3 class="text-xl font-extrabold">{{ __('messages.ui.size_guide') }}</h3>
+                <button @click="sizeGuideOpen = false"
+                        class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 transition">
+                    <i class="fas fa-times text-xs"></i>
+                </button>
             </div>
-            <p class="text-xs text-gray-400 mt-3">* {{ __('messages.product.size') }}ات تقريبية وقد تختلف قليلا حسب الخامة والتصميم.</p>
+            <div class="p-5">
+                <p class="text-sm text-gray-500 mb-4">{{ __('messages.product.size_guide_desc') }}</p>
+                <div class="overflow-x-auto thin-scroll">
+                    <table class="w-full text-sm text-center border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50">
+                                <th class="border border-gray-200 px-3 py-2.5 text-start font-semibold text-gray-700">{{ __('messages.product.size') }}</th>
+                                <th class="border border-gray-200 px-3 py-2.5 font-semibold text-gray-700">{{ __('messages.product.bust_cm') }}</th>
+                                <th class="border border-gray-200 px-3 py-2.5 font-semibold text-gray-700">{{ __('messages.product.waist_cm') }}</th>
+                                <th class="border border-gray-200 px-3 py-2.5 font-semibold text-gray-700">{{ __('messages.product.hips_cm') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach([
+                                ['XS','80-84','60-64','86-90'],
+                                ['S', '84-88','64-68','90-94'],
+                                ['M', '88-92','68-72','94-98'],
+                                ['L', '92-96','72-76','98-102'],
+                                ['XL','96-100','76-80','102-106'],
+                                ['XXL','100-104','80-84','106-110'],
+                            ] as [$sz,$ch,$wa,$hi])
+                            <tr class="hover:bg-ivory transition">
+                                <td class="border border-gray-200 px-3 py-2.5 font-bold text-start text-gray-800">{{ $sz }}</td>
+                                <td class="border border-gray-200 px-3 py-2.5 text-gray-600">{{ $ch }}</td>
+                                <td class="border border-gray-200 px-3 py-2.5 text-gray-600">{{ $wa }}</td>
+                                <td class="border border-gray-200 px-3 py-2.5 text-gray-600">{{ $hi }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-muted mt-3">* {{ __('messages.ui.sizes_approx') }}</p>
+            </div>
         </div>
     </div>
 </div>
+</div>
+</div>
 
 
-{{-- ====== STICKY MOBILE BOTTOM BAR ====== --}}
+{{-- ====== STICKY MOBILE BAR (sits above the tab bar) ====== --}}
 <div x-data="{ visible: false }"
-     @scroll.window="visible = window.scrollY > 400"
-     x-show="visible"
-     x-transition:enter="transition duration-300 ease-out"
-     x-transition:enter-start="translate-y-full opacity-0"
-     x-transition:enter-end="translate-y-0 opacity-100"
-     x-transition:leave="transition duration-200 ease-in"
-     x-transition:leave-start="translate-y-0 opacity-100"
-     x-transition:leave-end="translate-y-full opacity-0"
-     class="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]"
-     style="display:none;">
-    <div class="flex items-center gap-3 p-3 max-w-lg mx-auto" dir="rtl">
+     @scroll.window.passive="visible = window.scrollY > 600"
+     x-show="visible" x-cloak
+     x-transition:enter="transition duration-300 ease-out" x-transition:enter-start="translate-y-full opacity-0" x-transition:enter-end="translate-y-0 opacity-100"
+     x-transition:leave="transition duration-200 ease-in" x-transition:leave-start="translate-y-0 opacity-100" x-transition:leave-end="translate-y-full opacity-0"
+     class="fixed inset-x-0 bottom-[calc(56px+var(--safe-area-bottom))] z-30 lg:hidden bg-white border-t border-line">
+    <div class="flex items-center gap-3 px-4 py-3">
         <div class="flex-1 min-w-0">
-            <p class="text-xs text-gray-500 truncate">{{ localized($product, 'name') }}</p>
-            <p class="text-base font-black text-gray-900">{{ number_format($product->sale_price ?? $product->price) }} ج.م</p>
+            <p class="text-xs text-muted truncate">{{ localized($product, 'name') }}</p>
+            <p class="text-base font-extrabold text-ink tabular-nums">
+                @if($priceRange && $priceRange['min'] != $priceRange['max'])
+                    {{ money($priceRange['min']) }} – {{ money($priceRange['max']) }}
+                @else
+                    {{ money($product->sale_price ?? $product->price) }}
+                @endif
+            </p>
         </div>
-        <form action="{{ route('cart.add') }}" method="POST" class="flex gap-2">
-            @csrf
-            <input type="hidden" name="product_id" value="{{ $product->id }}">
-            <input type="hidden" name="quantity" value="1">
-            @if($product->variants->first())
-            <input type="hidden" name="variant_id" value="{{ $product->variants->first()->id }}">
-            @endif
-            <button type="submit"
-                    class="bg-gray-900 hover:bg-gray-800 text-white font-bold px-5 py-3 rounded-xl text-sm flex items-center gap-2 transition shadow">
-                <i class="fas fa-shopping-bag"></i> أضف للسلة
-            </button>
-        </form>
+        <button type="button" onclick="document.getElementById('product-form').scrollIntoView({behavior:'smooth', block:'center'})" class="btn-primary !py-3 !px-5 text-sm">
+            {{ $product->variants->count() ? __('messages.ui.select_options') : __('messages.ui.add_to_bag') }}
+        </button>
     </div>
-</div>
-
 </div>
 
 @endsection
 
 @push('scripts')
 <script>
-function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, productAttrGroups, basePrice, baseSale, firstVariant, isSheinProduct, productId }) {
+function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, productAttrGroups, basePrice, baseSale, firstVariant, isImported, productId, productSlug, priceRange }) {
     return {
         images, variantsMap, variantAttrMap, colorImagesMap, productAttrGroups,
         baseImages: images,
@@ -709,11 +705,13 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
         selectedAttrs: {},
         selectedAttrLabels: {},
         qty: 1,
-        currentPrice:    baseSale ?? basePrice,
-        currentOldPrice: baseSale ? basePrice : null,
+        priceRange:      priceRange || null,
+        currentPrice:    priceRange ? priceRange.min : (baseSale ?? basePrice),
+        currentOldPrice: priceRange ? null : (baseSale ? basePrice : null),
         validationMessage: '',
-        isSheinProduct: isSheinProduct || false,
+        isImported: isImported || false,
         productId: productId || null,
+        productSlug: productSlug || null,
         liveLoading: false,
         liveError: '',
         liveColors: [],
@@ -724,13 +722,22 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
         liveSelectedColor: '',
         liveSelectedSize: '',
         liveExtraImages: [],
+        liveStock: null,
+        liveStockLoading: false,
+        liveStockMessage: '',
+        sizeStockLoading: false,
+        sizeSoldOut: false,
 
         get displayPrice() {
-            return new Intl.NumberFormat('ar-EG').format(Math.round(this.currentPrice));
+            if (!this.selectedVariant && this.priceRange && this.priceRange.min !== this.priceRange.max) {
+                const fmt = new Intl.NumberFormat('en-US');
+                return fmt.format(Math.round(this.priceRange.min)) + ' - ' + fmt.format(Math.round(this.priceRange.max));
+            }
+            return new Intl.NumberFormat('en-US').format(Math.round(this.currentPrice));
         },
         get displayOldPrice() {
             return this.currentOldPrice
-                ? new Intl.NumberFormat('ar-EG').format(Math.round(this.currentOldPrice))
+                ? new Intl.NumberFormat('en-US').format(Math.round(this.currentOldPrice))
                 : null;
         },
 
@@ -785,13 +792,21 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
 
         async handleAddToCart(event) {
             if (!this.isVariantProduct()) {
-                // For SHEIN live products, add color/size as hidden inputs
-                if (this.isSheinProduct && this.liveColors.length > 0 && this.liveSelectedColorIdx === null) {
-                    this.validationMessage = 'برجاء اختيار اللون';
+                // For imported products, add color/size as hidden inputs
+                if (this.isImported && this.liveStock === false) {
+                    this.validationMessage = @js(__('messages.ui.msg_product_unavailable'));
                     return;
                 }
-                if (this.isSheinProduct && this.liveSizes.length > 0 && this.liveSelectedSizeIdx === null) {
-                    this.validationMessage = 'برجاء اختيار المقاس';
+                if (this.isImported && this.sizeSoldOut) {
+                    this.validationMessage = @js(__('messages.ui.msg_size_unavailable'));
+                    return;
+                }
+                if (this.isImported && this.liveColors.length > 0 && this.liveSelectedColorIdx === null) {
+                    this.validationMessage = @js(__('messages.ui.msg_choose_color'));
+                    return;
+                }
+                if (this.isImported && this.liveSizes.length > 0 && this.liveSelectedSizeIdx === null) {
+                    this.validationMessage = @js(__('messages.ui.msg_choose_size'));
                     return;
                 }
 
@@ -814,8 +829,20 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
             const hasColor = colorGroup ? !!this.selectedAttrs[colorGroup.id] : true;
             const hasSize = secondaryGroup ? !!this.selectedAttrs[secondaryGroup.id] : true;
 
-            if (!hasColor || !hasSize || !this.selectedVariant) {
-                this.validationMessage = 'برجاء اختيار اللون ثم المقاس';
+            if (!hasColor && !hasSize) {
+                this.validationMessage = @js(__('messages.ui.msg_choose_color_size'));
+                return;
+            }
+            if (!hasColor) {
+                this.validationMessage = @js(__('messages.ui.msg_choose_color'));
+                return;
+            }
+            if (!hasSize) {
+                this.validationMessage = @js(__('messages.ui.msg_choose_size'));
+                return;
+            }
+            if (!this.selectedVariant) {
+                this.validationMessage = @js(__('messages.ui.msg_choose_options'));
                 return;
             }
 
@@ -862,11 +889,11 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
                 const data = await res.json();
                 if (data.success) {
                     if (data.action === 'added') {
-                        btn.classList.remove('border-gray-200', 'bg-white', 'text-gray-400');
+                        btn.classList.remove('border-gray-200', 'bg-white', 'text-muted-300');
                         btn.classList.add('border-red-300', 'bg-red-50', 'text-red-500');
                     } else {
                         btn.classList.remove('border-red-300', 'bg-red-50', 'text-red-500');
-                        btn.classList.add('border-gray-200', 'bg-white', 'text-gray-400');
+                        btn.classList.add('border-gray-200', 'bg-white', 'text-muted-300');
                     }
 
                     // Update badge counts
@@ -977,8 +1004,8 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
                     }
                 }
             } else {
-                this.currentPrice    = baseSale ?? basePrice;
-                this.currentOldPrice = baseSale ? basePrice : null;
+                this.currentPrice    = this.priceRange ? this.priceRange.min : (baseSale ?? basePrice);
+                this.currentOldPrice = this.priceRange ? null : (baseSale ? basePrice : null);
                 this.selectedVariantLabel = '';
             }
         },
@@ -999,7 +1026,7 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
             const hasSize  = secondaryGroup ? !!this.selectedAttrs[secondaryGroup.id] : true;
 
             if (this.isVariantProduct() && (!hasColor || !hasSize || !this.selectedVariant)) {
-                this.validationMessage = 'برجاء اختيار اللون ثم المقاس أولاً';
+                this.validationMessage = @js(__('messages.ui.msg_choose_color_then_size'));
                 return;
             }
             this.validationMessage = '';
@@ -1041,9 +1068,14 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
                 }, { passive: true });
             });
 
-            // Load live details for SHEIN products without stored variants
-            if (this.isSheinProduct && this.productId && !this.isVariantProduct()) {
+            // Load live details for imported products without stored variants
+            if (this.isImported && this.productId && !this.isVariantProduct()) {
                 this.loadLiveDetails();
+            }
+
+            // Real-time stock check — only when customer opens the product page.
+            if (this.isImported && this.productSlug) {
+                this.loadLiveStock();
             }
         },
 
@@ -1051,7 +1083,7 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
             this.liveLoading = true;
             this.liveError = '';
             try {
-                const res = await fetch(`/api/shein-live/${this.productId}`);
+                const res = await fetch(`/api/live-product/${this.productId}`);
                 if (!res.ok) {
                     const errData = await res.json().catch(() => ({}));
                     throw new Error(errData.error || 'فشل تحميل التفاصيل');
@@ -1091,9 +1123,41 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
                 }
             } catch (error) {
                 console.error('Live details error:', error);
-                this.liveError = 'تعذر تحميل الألوان والمقاسات من SHEIN حالياً. يمكنك إضافة المنتج للسلة مباشرة.';
+                this.liveError = @js(__('messages.ui.msg_live_error'));
             } finally {
                 this.liveLoading = false;
+            }
+        },
+
+        async loadLiveStock() {
+            if (!this.productSlug) return;
+            this.liveStockLoading = true;
+            this.liveStock = null;
+            try {
+                const res = await fetch(`/api/live-stock/${encodeURIComponent(this.productSlug)}`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                if (!res.ok) throw new Error('stock check failed');
+                const data = await res.json();
+
+                this._stockResult = {
+                    in_stock: data.in_stock,
+                    sizes: Array.isArray(data.sizes) ? data.sizes : [],
+                    colors: Array.isArray(data.colors) ? data.colors : [],
+                };
+            } catch (e) {
+                this._stockResult = null;
+            } finally {
+                this.liveStockLoading = false;
+                // Apply the result only AFTER loading is turned off, so the
+                // loading and result templates can never show at the same time.
+                if (this._stockResult) {
+                    this.liveStock = this._stockResult.in_stock;
+                    this.liveSizes = this._stockResult.sizes;
+                    this.liveColors = this._stockResult.colors;
+                } else {
+                    this.liveStock = null;
+                }
             }
         },
 
@@ -1104,9 +1168,29 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
         },
 
         selectLiveSize(idx) {
+            const size = this.liveSizes[idx];
+            // Block selecting a sold-out size.
+            if (size && size.available === false) {
+                this.validationMessage = @js(__('messages.ui.msg_size_unavailable'));
+                return;
+            }
             this.liveSelectedSizeIdx = idx;
-            this.liveSelectedSize = this.liveSizes[idx] || '';
+            this.liveSelectedSize = (size && typeof size === 'object') ? size.name : size;
             this.validationMessage = '';
+            // Check the selected size availability from the already-fetched
+            // live data (no extra call needed).
+            this.checkSizeStock(this.liveSelectedSize);
+        },
+
+        checkSizeStock(sizeName) {
+            if (!sizeName) return;
+            const hit = (this.liveSizes || []).find(s => (typeof s === 'object' ? s.name : s) === sizeName);
+            if (hit && hit.available === false) {
+                this.sizeSoldOut = true;
+                this.validationMessage = @js(__('messages.ui.msg_size_unavailable'));
+            } else {
+                this.sizeSoldOut = false;
+            }
         },
 
         addOrUpdateHiddenInput(form, name, value) {
@@ -1132,7 +1216,7 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
     "name": "{{ localized($product, 'name') }}",
     "image": "{{ $product->primaryImage ? asset("storage/" . $product->primaryImage->image_path) : asset("storage/banners/hero_banner.png") }}",
     "description": "{{ preg_replace("/[\r\n]+/", " ", strip_tags(localized($product, 'short_description') ?? localized($product, 'description') ?? "")) }}",
-    "sku": "{{ $product->sku }}",
+    "sku": "{{ $product->public_sku }}",
     "brand": { "@type": "Brand", "name": "{{ localized($product->brand, 'name') ?? "Style Masr" }}" },
     "offers": {
         "@type": "Offer",

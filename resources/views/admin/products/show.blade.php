@@ -11,19 +11,28 @@
                 <p class="text-sm text-gray-500">SKU: <span class="font-mono">{{ $product->sku }}</span></p>
             </div>
             <div class="action-group">
-                @if($product->sheinProduct && $product->sheinProduct->shein_url)
-                <a href="{{ $product->sheinProduct->shein_url }}" target="_blank" rel="noopener" class="btn-outline">
-                    <i class="fas fa-link"></i> رابط المنتج على SHEIN
-                </a>
-                @elseif(str_starts_with($product->sku, 'SHEIN-'))
                 @php
-                    $goodsId = str_replace('SHEIN-', '', $product->sku);
-                    $otService = app(\App\Services\OtCommerceService::class);
-                    $itemInfo = $otService->getItemFullInfo($goodsId, 'ar');
-                    $sheinUrl = $itemInfo['info']['goods_url'] ?? "https://ar.shein.com/search?q={$goodsId}";
+                    $sheinUrl = null;
+                    if ($product->sheinProduct && $product->sheinProduct->shein_url) {
+                        $sheinUrl = $product->sheinProduct->shein_url;
+                    } elseif (!empty($product->extra_data['shein_url'])) {
+                        $sheinUrl = $product->extra_data['shein_url'];
+                    } elseif (str_starts_with($product->sku, 'SHEIN-')) {
+                        $goodsId = str_replace('SHEIN-', '', $product->sku);
+                        $otService = app(\App\Services\OtCommerceService::class);
+                        $itemInfo = $otService->getItemFullInfo($goodsId, 'ar');
+                        $sheinUrl = $itemInfo['info']['goods_url']
+                            ?? "https://ar.shein.com/product/p-{$goodsId}.html";
+                    }
                 @endphp
+                @if($sheinUrl)
                 <a href="{{ $sheinUrl }}" target="_blank" rel="noopener" class="btn-outline">
                     <i class="fas fa-link"></i> رابط المنتج على SHEIN
+                </a>
+                @endif
+                @if($product->slug)
+                <a href="{{ route('products.show', $product->slug) }}" target="_blank" rel="noopener" class="btn-outline">
+                    <i class="fas fa-globe"></i> عرض على الموقع
                 </a>
                 @endif
                 <a href="{{ route('control-style.products.edit', $product) }}" class="btn-primary btn-primary-gold">

@@ -610,10 +610,16 @@ code.icode { background: #f1f5f9; color: #475569; padding: .15rem .5rem; border-
                                     </select>
                                 </div>
                                 <div class="mb-3">
+                                    <label style="font-size:.75rem;color:#64748b;margin-bottom:.35rem;display:block;">وقت البداية (اختياري)</label>
+                                    <input type="datetime-local" id="maintenance-from" class="form-control" style="font-size:.85rem;padding:.4rem .6rem;border-radius:.5rem;">
+                                    <small style="color:#94a3b8;font-size:.7rem;">اتركه فارغاً لبدء الصيانة فوراً</small>
+                                </div>
+                                <div class="mb-3">
                                     <label style="font-size:.75rem;color:#64748b;margin-bottom:.35rem;display:block;">وقت الانتهاء (اختياري)</label>
                                     <input type="datetime-local" id="maintenance-until" class="form-control" style="font-size:.85rem;padding:.4rem .6rem;border-radius:.5rem;">
-                                    <small style="color:#94a3b8;font-size:.7rem;">اتركه فارغاً لعدم تحديد وقت</small>
+                                    <small style="color:#94a3b8;font-size:.7rem;">اتركه فارغاً لعدم تحديد وقت. الموقع يرجع لوحده بعد الميعاد</small>
                                 </div>
+                                <p class="mb-3" style="font-size:.8rem;color:#6b7280;"><i class="fas fa-globe-africa ml-1"></i>كل المواعيد بتوقيت مصر (القاهرة)</p>
                                 <button onclick="enableMaintenance()" class="btn btn-warning w-100" style="font-size:.85rem;padding:.5rem;">
                                     <i class="fas fa-power-off ml-2"></i>تفعيل الوضع
                                 </button>
@@ -781,6 +787,73 @@ code.icode { background: #f1f5f9; color: #475569; padding: .15rem .5rem; border-
                     <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:.7rem;padding:.75rem 1rem;display:flex;align-items:flex-start;gap:.5rem;">
                         <i class="fas fa-lightbulb" style="color:#f59e0b;margin-top:.1rem;"></i>
                         <p style="font-size:.78rem;color:#78350f;margin:0;line-height:1.6;">تأكد من تحديث مسار <code style="background:rgba(255,255,255,.6);padding:.1rem .35rem;border-radius:.3rem;">/var/www/html</code> إذا كان مسار تطبيقك مختلفاً.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- SSH LOGIN LOGS --}}
+        <div class="col-12">
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-header-left">
+                        <div class="panel-icon" style="background:rgba(15,23,42,.08);color:#1e293b;"><i class="fas fa-terminal"></i></div>
+                        <div class="panel-title">سجلات SSH</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:.5rem;">
+                        <span id="ssh-logs-count" style="font-size:.75rem;color:#6b7280;">آخر {{ count($sshLogs) }} حدث</span>
+                        <button type="button" id="ssh-logs-refresh-btn" onclick="refreshSshLogs()" class="btn btn-sm btn-light" style="font-size:.72rem;">
+                            <i class="fas fa-sync-alt"></i> تحديث
+                        </button>
+                    </div>
+                </div>
+                <div class="panel-body" style="padding:0;">
+                    <div id="ssh-logs-content">
+                    @if(count($sshLogs) > 0)
+                    <div style="max-height:400px;overflow-y:auto;width:100%;">
+                        <table class="table" style="font-size:.82rem;width:100%;margin-bottom:0;">
+                            <thead style="position:sticky;top:0;background:#f9fafb;z-index:1;">
+                                <tr>
+                                    <th style="width:160px;">الوقت</th>
+                                    <th style="width:90px;">النوع</th>
+                                    <th style="width:120px;">المستخدم</th>
+                                    <th style="width:130px;">IP</th>
+                                    <th style="width:70px;">المنفذ</th>
+                                    <th>الرسالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($sshLogs as $log)
+                                <tr style="vertical-align:middle;">
+                                    <td style="white-space:nowrap;font-family:monospace;font-size:.78rem;direction:ltr;text-align:left;">{{ $log['timestamp'] }}</td>
+                                    <td>
+                                        @if($log['type'] === 'accepted')
+                                            <span class="badge" style="background:#dcfce7;color:#166534;font-size:.7rem;">نجاح</span>
+                                        @elseif($log['type'] === 'failed')
+                                            <span class="badge" style="background:#fee2e2;color:#991b1b;font-size:.7rem;">فشل</span>
+                                        @elseif($log['type'] === 'invalid')
+                                            <span class="badge" style="background:#ffedd5;color:#9a3412;font-size:.7rem;">غير معروف</span>
+                                        @elseif(in_array($log['type'], ['closed','disconnected']))
+                                            <span class="badge" style="background:#f3f4f6;color:#6b7280;font-size:.7rem;">إغلاق</span>
+                                        @else
+                                            <span class="badge" style="background:#e0f2fe;color:#075985;font-size:.7rem;">{{ $log['type'] }}</span>
+                                        @endif
+                                    </td>
+                                    <td style="font-family:monospace;direction:ltr;text-align:left;">{{ $log['user'] ?? '-' }}</td>
+                                    <td style="font-family:monospace;direction:ltr;text-align:left;">{{ $log['ip'] ?? '-' }}</td>
+                                    <td style="font-family:monospace;direction:ltr;text-align:left;">{{ $log['port'] ?? '-' }}</td>
+                                    <td style="color:#4b5563;font-size:.78rem;">{{ Str::limit($log['message'], 70) }}</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    @else
+                    <div class="empty-state" style="padding:2rem 1rem;">
+                        <i class="fas fa-terminal" style="font-size:2.5rem;"></i>
+                        <p>لا توجد سجلات SSH متاحة أو لا توجد صلاحية قراءة ملفات السجلات.</p>
+                    </div>
+                    @endif
                     </div>
                 </div>
             </div>
@@ -1201,28 +1274,34 @@ function runCronJob(id) {
     .catch(() => showToast('error', 'خطأ غير متوقع'));
 }
 
-// Maintenance Mode Functions
+// Maintenance Mode Functions (times are typed and shown in Cairo time; the server converts them)
+function maintenanceBox(color, icon, html) {
+    const styles = {
+        green: 'background:#dcfce7;border-color:#bbf7d0;color:#166534;',
+        amber: 'background:#fef3c7;border-color:#fde68a;color:#92400e;',
+        blue: 'background:#dbeafe;border-color:#bfdbfe;color:#1e40af;',
+    };
+    return `<div class="alert" style="${styles[color]}"><i class="fas ${icon} ml-2"></i>${html}</div>`;
+}
+
 function loadMaintenanceStatus() {
     fetch('{{ route("control-style.maintenance.settings") }}')
         .then(r => r.json())
         .then(d => {
             const statusDiv = document.getElementById('maintenance-status');
-            if (d.maintenance_mode) {
-                const typeText = d.maintenance_type === 'coming_soon' ? 'قريباً' : 'الصيانة';
-                const untilText = d.maintenance_until ? ` - حتى ${new Date(d.maintenance_until).toLocaleString('ar-EG')}` : '';
-                statusDiv.innerHTML = `
-                    <div class="alert alert-warning" style="background:#fef3c7;border-color:#fde68a;color:#92400e;">
-                        <i class="fas fa-exclamation-triangle ml-2"></i>
-                        <strong>الوضع الحالي: ${typeText}</strong>${untilText}
-                    </div>
-                `;
+            const typeText = d.maintenance_type === 'coming_soon' ? 'قريباً' : 'الصيانة';
+            const untilText = d.until ? ` — ينتهي ${d.until.text}` : '';
+            if (d.state === 'scheduled') {
+                statusDiv.innerHTML = maintenanceBox('blue', 'fa-calendar-alt', `<strong>مجدول: وضع ${typeText} يبدأ ${d.from.text}</strong>${untilText}<br><small>الموقع شغال عادي لحد ميعاد البداية (بتوقيت مصر)</small>`);
+            } else if (d.state === 'active') {
+                statusDiv.innerHTML = maintenanceBox('amber', 'fa-exclamation-triangle', `<strong>الوضع الحالي: ${typeText}</strong>${untilText}`);
             } else {
-                statusDiv.innerHTML = `
-                    <div class="alert alert-success" style="background:#dcfce7;border-color:#bbf7d0;color:#166534;">
-                        <i class="fas fa-check-circle ml-2"></i>
-                        الموقع يعمل بشكل طبيعي
-                    </div>
-                `;
+                statusDiv.innerHTML = maintenanceBox('green', 'fa-check-circle', 'الموقع يعمل بشكل طبيعي');
+            }
+            if (d.state !== 'off') {
+                document.getElementById('maintenance-type').value = d.maintenance_type;
+                document.getElementById('maintenance-from').value = d.from ? d.from.input : '';
+                document.getElementById('maintenance-until').value = d.until ? d.until.input : '';
             }
         })
         .catch(() => {
@@ -1232,18 +1311,24 @@ function loadMaintenanceStatus() {
 
 function enableMaintenance() {
     const type = document.getElementById('maintenance-type').value;
+    const from = document.getElementById('maintenance-from').value;
     const until = document.getElementById('maintenance-until').value;
 
-    if (!confirm('هل أنت متأكد من تفعيل وضع الصيانة؟ سيتم إيقاف الموقع عن الزوار.')) return;
+    const question = from
+        ? 'هل أنت متأكد من جدولة وضع الصيانة؟ الموقع سيتوقف عن الزوار في ميعاد البداية.'
+        : 'هل أنت متأكد من تفعيل وضع الصيانة؟ سيتم إيقاف الموقع عن الزوار الآن.';
+    if (!confirm(question)) return;
 
     const data = { type };
+    if (from) data.from = from;
     if (until) data.until = until;
 
     fetch('{{ route("control-style.maintenance.enable") }}', {
         method: 'POST',
         headers: {
             'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
         },
         body: JSON.stringify(data)
     })
@@ -1253,29 +1338,104 @@ function enableMaintenance() {
             showToast('success', d.message);
             loadMaintenanceStatus();
         } else {
-            showToast('error', d.message);
+            showToast('error', d.message || Object.values(d.errors || {}).flat()[0] || 'خطأ غير متوقع');
         }
     })
     .catch(() => showToast('error', 'خطأ غير متوقع'));
 }
 
 function disableMaintenance() {
-    if (!confirm('هل أنت متأكد من تعطيل وضع الصيانة؟')) return;
+    if (!confirm('هل أنت متأكد من تعطيل وضع الصيانة؟ سيتم إلغاء أي جدولة أيضاً.')) return;
 
     fetch('{{ route("control-style.maintenance.disable") }}', {
         method: 'POST',
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
     })
     .then(r => r.json())
     .then(d => {
         if (d.success) {
             showToast('success', d.message);
+            document.getElementById('maintenance-from').value = '';
+            document.getElementById('maintenance-until').value = '';
             loadMaintenanceStatus();
         } else {
             showToast('error', d.message);
         }
     })
     .catch(() => showToast('error', 'خطأ غير متوقع'));
+}
+
+function refreshSshLogs() {
+    const btn = document.getElementById('ssh-logs-refresh-btn');
+    const icon = btn ? btn.querySelector('i') : null;
+    if (btn) { btn.disabled = true; }
+    if (icon) { icon.classList.add('fa-spin'); }
+
+    fetch('{{ route('control-style.maintenance.ssh-logs') }}')
+        .then(r => r.json())
+        .then(d => {
+            const content = document.getElementById('ssh-logs-content');
+            const count = document.getElementById('ssh-logs-count');
+            if (content) { content.innerHTML = renderSshLogsTable(d.logs); }
+            if (count) { count.textContent = 'آخر ' + (d.count || 0) + ' حدث'; }
+            showToast('success', 'تم تحديث سجلات SSH');
+        })
+        .catch(() => showToast('error', 'فشل تحديث سجلات SSH'))
+        .finally(() => {
+            if (btn) { btn.disabled = false; }
+            if (icon) { icon.classList.remove('fa-spin'); }
+        });
+}
+
+function renderSshLogsTable(logs) {
+    if (!logs || logs.length === 0) {
+        return '<div class="empty-state" style="padding:2rem 1rem;"><i class="fas fa-terminal" style="font-size:2.5rem;"></i><p>لا توجد سجلات SSH متاحة أو لا توجد صلاحية قراءة ملفات السجلات.</p></div>';
+    }
+
+    const rows = logs.map(log => {
+        let badge = '';
+        if (log.type === 'accepted') {
+            badge = '<span class="badge" style="background:#dcfce7;color:#166534;font-size:.7rem;">نجاح</span>';
+        } else if (log.type === 'failed') {
+            badge = '<span class="badge" style="background:#fee2e2;color:#991b1b;font-size:.7rem;">فشل</span>';
+        } else if (log.type === 'invalid') {
+            badge = '<span class="badge" style="background:#ffedd5;color:#9a3412;font-size:.7rem;">غير معروف</span>';
+        } else if (['closed','disconnected'].includes(log.type)) {
+            badge = '<span class="badge" style="background:#f3f4f6;color:#6b7280;font-size:.7rem;">إغلاق</span>';
+        } else {
+            badge = '<span class="badge" style="background:#e0f2fe;color:#075985;font-size:.7rem;">' + (log.type || 'other') + '</span>';
+        }
+
+        const user = log.user || '-';
+        const ip = log.ip || '-';
+        const port = log.port || '-';
+        const msg = log.message ? (log.message.length > 70 ? log.message.substring(0, 67) + '...' : log.message) : '';
+
+        return '<tr style="vertical-align:middle;">' +
+            '<td style="white-space:nowrap;font-family:monospace;font-size:.78rem;direction:ltr;text-align:left;">' + (log.timestamp || '-') + '</td>' +
+            '<td>' + badge + '</td>' +
+            '<td style="font-family:monospace;direction:ltr;text-align:left;">' + user + '</td>' +
+            '<td style="font-family:monospace;direction:ltr;text-align:left;">' + ip + '</td>' +
+            '<td style="font-family:monospace;direction:ltr;text-align:left;">' + port + '</td>' +
+            '<td style="color:#4b5563;font-size:.78rem;">' + msg + '</td>' +
+        '</tr>';
+    }).join('');
+
+    return '<div style="max-height:400px;overflow-y:auto;width:100%;">' +
+        '<table class="table" style="font-size:.82rem;width:100%;margin-bottom:0;">' +
+            '<thead style="position:sticky;top:0;background:#f9fafb;z-index:1;">' +
+                '<tr>' +
+                    '<th style="width:160px;">الوقت</th>' +
+                    '<th style="width:90px;">النوع</th>' +
+                    '<th style="width:120px;">المستخدم</th>' +
+                    '<th style="width:130px;">IP</th>' +
+                    '<th style="width:70px;">المنفذ</th>' +
+                    '<th>الرسالة</th>' +
+                '</tr>' +
+            '</thead>' +
+            '<tbody>' + rows + '</tbody>' +
+        '</table>' +
+    '</div>';
 }
 
 // Load maintenance status on page load

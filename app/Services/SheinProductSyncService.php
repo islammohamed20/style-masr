@@ -225,7 +225,7 @@ class SheinProductSyncService
         $priceEgp = $this->settings->calculatePriceEgp($originalPrice, $currency);
 
         $goodsId  = $item['goods_id'] ?? '';
-        $sheinUrl = $goodsId ? "https://www.shein.com/product/{$goodsId}.html" : '';
+        $sheinUrl = $goodsId ? "https://ar.shein.com/product/{$goodsId}.html" : '';
         $image    = $item['goods_img'] ?? '';
 
         // استخراج الاسم

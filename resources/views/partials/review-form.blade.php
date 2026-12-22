@@ -26,19 +26,19 @@
 
         <div>
             <textarea name="comment" rows="3" placeholder="{{ __('messages.product.your_review') }}"
-                      class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:border-amber-300 focus:ring-1 focus:ring-amber-200 transition resize-none"
+                      class="w-full border border-gray-200 rounded-sm px-4 py-3 text-sm focus:border-amber-300 focus:ring-1 focus:ring-amber-200 transition resize-none"
                       required minlength="10"></textarea>
         </div>
 
         <button type="submit"
-                class="bg-gray-900 hover:bg-gray-800 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition">
+                class="bg-ink hover:bg-ink-700 text-paper font-bold px-6 py-2.5 rounded-sm text-sm transition">
             {{ __('messages.product.submit_review') }}
         </button>
     </form>
 </div>
 @else
 <div class="mt-6 pt-6 border-t border-gray-100">
-    <p class="text-sm text-gray-400 flex items-center gap-2">
+    <p class="text-sm text-muted-300 flex items-center gap-2">
         <i class="fas fa-check-circle text-green-500"></i>
         {{ __('messages.product.already_reviewed') }}
     </p>
@@ -46,8 +46,8 @@
 @endif
 @else
 <div class="mt-6 pt-6 border-t border-gray-100">
-    <p class="text-sm text-gray-400">
-        <a href="{{ route("login") }}" class="text-amber-700 hover:underline">{{ __('messages.auth.login') }}</a> {{ __('messages.product.login_to_review') }}
+    <p class="text-sm text-muted-300">
+        <a href="{{ route("login") }}" class="text-ink hover:underline">{{ __('messages.auth.login') }}</a> {{ __('messages.product.login_to_review') }}
     </p>
 </div>
 @endauth

@@ -7,12 +7,14 @@ use App\Http\Requests\StoreSettingRequest;
 use App\Models\Setting;
 use App\Services\SettingsService;
 use App\Services\ImageService;
+use App\Services\Payment\PaymentService;
 
 class SettingsController extends Controller
 {
     public function __construct(
         protected SettingsService $settingsService,
-        protected ImageService $imageService
+        protected ImageService $imageService,
+        protected PaymentService $paymentService
     ) {}
 
     public function index()
@@ -86,21 +88,19 @@ class SettingsController extends Controller
                 'title' => 'إعدادات المدفوعات',
                 'icon' => 'fa-credit-card',
                 'custom_template' => true,
-                'options' => [
-                    ['key' => 'payment_cod_enabled',      'label' => 'الدفع عند الاستلام (COD)'],
-                    ['key' => 'payment_whatsapp_enabled', 'label' => 'الطلب عبر واتساب'],
-                    ['key' => 'payment_stripe_enabled',   'label' => 'الدفع بالبطاقة (Stripe)'],
-                    [
-                        'key'   => 'payment_local_enabled',
-                        'label' => 'الدفع المحلي (PayMob/Fawry)',
-                        'sub'   => ['key' => 'payment_local_commission', 'label' => 'عمولة فوري (%)', 'type' => 'number', 'placeholder' => 'مثال: 2.5'],
-                    ],
-                    [
-                        'key'   => 'payment_instapay_enabled',
-                        'label' => 'إنستا باي (InstaPay)',
-                        'sub'   => ['key' => 'payment_instapay_phone', 'label' => 'رقم الهاتف الذي يظهر في صفحة الدفع', 'type' => 'text', 'placeholder' => 'مثال: 01xxxxxxxxx'],
-                    ],
-                ],
+                // Only methods the store can really take money with. The rest have no code behind them.
+                'options' => collect(PaymentService::METHODS)->map(fn ($key, $method) => [
+                    'key' => $key,
+                    'label' => ['cod' => 'الدفع عند الاستلام', 'paymob' => 'بطاقة بنكية (Paymob)', 'fawry' => 'فوري'][$method],
+                    'default' => $method === 'cod' ? '1' : '0',
+                    'hidden_because' => [
+                        'switched_off' => 'مقفولة من هنا.',
+                        'no_keys' => 'مفاتيح Paymob الأربعة لسه ما اتضافتش في ملف الإعدادات على السيرفر.',
+                        'test_mode' => 'Paymob على الوضع التجريبي، فبتظهر للأدمن بس.',
+                        'no_answer' => 'Paymob مش بيرد أو رافض المفتاح دلوقتي.',
+                        'not_built' => 'الربط مع فوري لسه مش مكتمل في الموقع.',
+                    ][$this->paymentService->hiddenReason($method) ?? ''] ?? null,
+                ])->values()->all(),
             ],
         ];
 

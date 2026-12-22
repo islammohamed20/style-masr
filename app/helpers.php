@@ -19,3 +19,15 @@ if (!function_exists("localized")) {
         return $value;
     }
 }
+
+if (!function_exists("money")) {
+    /**
+     * Format an EGP amount for display in the current locale.
+     * English: "EGP 1,250"  —  Arabic: "1,250 ج.م"
+     */
+    function money($amount): string
+    {
+        $value = number_format((float) $amount, 0);
+        return app()->getLocale() === "ar" ? $value . " ج.م" : "EGP " . $value;
+    }
+}

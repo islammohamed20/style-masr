@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
             'admin.passkey' => \App\Http\Middleware\AdminPasskeyMiddleware::class,
             'maintenance' => \App\Http\Middleware\CheckMaintenance::class,
+            'reqable.key' => \App\Http\Middleware\VerifyReqableApiKey::class,
         ]);
 
         // Security: Trust only known proxies (loopback + private subnets)
@@ -43,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\ForceHttps::class,
             \App\Http\Middleware\CheckMaintenance::class,
+            \App\Http\Middleware\MergeGuestCart::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

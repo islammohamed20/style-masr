@@ -41,4 +41,26 @@ return [
         "api_key" => env("OTCOMMERCE_API_KEY"),
         "base_url" => env("OTCOMMERCE_API_BASE_URL", "https://otapi-shein.p.rapidapi.com"),
     ],
+
+    "brightdata" => [
+        "api_key" => env("BRIGHTDATA_API_KEY"),
+        "zone"    => env("BRIGHTDATA_ZONE", "web_unlocker1"),
+        "api_url" => env("BRIGHTDATA_API_URL", "https://api.brightdata.com/request"),
+    ],
+
+    "shein" => [
+        // Driver: "brightdata" or "scraper"
+        "fetcher" => env("SHEIN_FETCHER", "brightdata"),
+
+        "scraper" => [
+            // Command template. {url} is replaced with the shell-escaped URL.
+            // Example: /var/www/style-masr/storage/app/shein-scraper/venv/bin/python /var/www/style-masr/storage/app/shein-scraper/fetch_html.py {url}
+            "command" => env("SHEIN_SCRAPER_COMMAND"),
+
+            "timeout" => env("SHEIN_SCRAPER_TIMEOUT", 90),
+
+            // When the scraper fails, fallback to BrightData if API key is set.
+            "fallback_to_brightdata" => env("SHEIN_SCRAPER_FALLBACK", false),
+        ],
+    ],
 ];

@@ -119,7 +119,7 @@
 
     @if($maintenanceUntil)
     <script>
-        const targetDate = new Date('{{ $maintenanceUntil }}').getTime();
+        const targetDate = new Date(@js($maintenanceUntil)).getTime();
 
         function updateCountdown() {
             const now = new Date().getTime();

@@ -21,7 +21,7 @@ class CartController extends Controller
 
     public function add(CartAddRequest $request)
     {
-        $product = Product::findOrFail($request->product_id);
+        $product = Product::where('is_active', true)->where('status', 'published')->findOrFail($request->product_id);
         $variant = $request->variant_id ? ProductVariant::findOrFail($request->variant_id) : null;
 
         $options = [];
@@ -53,10 +53,10 @@ class CartController extends Controller
             $cart = $cartItem->cart->fresh(["items", "coupon"]);
             return response()->json([
                 "success" => true,
-                "subtotal_formatted" => number_format($cart->subtotal) . " ج.م",
-                "discount_formatted" => number_format($cart->discount) . " ج.م",
-                "total_formatted" => number_format($cart->total) . " ج.م",
-                "item_subtotal_formatted" => number_format($cartItem->fresh()->subtotal) . " ج.م",
+                "subtotal_formatted" => money($cart->subtotal),
+                "discount_formatted" => money($cart->discount),
+                "total_formatted" => money($cart->total),
+                "item_subtotal_formatted" => money($cartItem->fresh()->subtotal),
             ]);
         }
 
@@ -82,9 +82,9 @@ class CartController extends Controller
         return response()->json([
             "success" => $result["success"],
             "message" => $result["message"],
-            "subtotal_formatted" => number_format($cart->subtotal) . " ج.م",
-            "discount_formatted" => number_format($cart->discount) . " ج.م",
-            "total_formatted" => number_format($cart->total) . " ج.م",
+            "subtotal_formatted" => money($cart->subtotal),
+            "discount_formatted" => money($cart->discount),
+            "total_formatted" => money($cart->total),
         ]);
     }
 
@@ -95,9 +95,9 @@ class CartController extends Controller
 
         return response()->json([
             "success" => true,
-            "subtotal_formatted" => number_format($cart->subtotal) . " ج.م",
-            "discount_formatted" => "0 ج.م",
-            "total_formatted" => number_format($cart->total) . " ج.م",
+            "subtotal_formatted" => money($cart->subtotal),
+            "discount_formatted" => money(0),
+            "total_formatted" => money($cart->total),
         ]);
     }
 

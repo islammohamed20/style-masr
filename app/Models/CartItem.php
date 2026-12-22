@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HidesSupplier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CartItem extends Model
 {
+    use HidesSupplier;
+
+    private array $supplierText = ['shein_name'];
+
     protected $fillable = [
         'cart_id', 'product_id', 'product_variant_id',
         'quantity', 'price', 'subtotal',

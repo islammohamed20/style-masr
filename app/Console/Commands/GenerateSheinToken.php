@@ -8,7 +8,7 @@ use App\Models\User;
 class GenerateSheinToken extends Command
 {
     protected $signature = 'shein:token';
-    protected $description = 'Generate API token for Shein Chrome Extension';
+    protected $description = 'Generate API token for Shein import tool';
 
     public function handle()
     {

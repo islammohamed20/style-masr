@@ -18,7 +18,7 @@ class DashboardController extends Controller
         $totalOrders = Order::count();
         $totalRevenue = Order::where('payment_status', 'paid')->sum('total');
         $totalProducts = Product::count();
-        $totalCustomers = User::count();
+        $totalCustomers = User::where('is_admin', false)->count();
 
         // Recent orders
         $recentOrders = Order::with(['user'])

@@ -3,9 +3,9 @@
 @section('title', __('messages.auth.profile') . ' - ' . config('app.name'))
 
 @section('content')
-<div class="py-12 bg-[#FFF9EC] min-h-screen">
+<div class="py-12 bg-ivory min-h-screen">
     <div class="container-custom">
-        <h1 class="text-3xl font-bold mb-8 text-[#1A1A1A] text-center font-poppins">{{ __('messages.auth.profile') }}</h1>
+        <h1 class="text-3xl font-bold mb-8 text-ink text-center font-poppins">{{ __('messages.auth.profile') }}</h1>
         
         <div class="max-w-4xl mx-auto space-y-8">
             <div class="card p-6 md:p-8">

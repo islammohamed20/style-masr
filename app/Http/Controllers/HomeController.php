@@ -3,133 +3,88 @@
 namespace App\Http\Controllers;
 
 use App\Models\Banner;
-use App\Models\Product;
-use App\Models\Category;
-use App\Models\Brand;
 use App\Models\FlashSale;
-use Illuminate\Http\Request;
+use App\Models\Product;
+use App\Services\StorefrontService;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 
 class HomeController extends Controller
 {
-    public function index()
+    /** Products per page of the home feed; "load more" asks the listing for the same size. */
+    private const FEED_SIZE = 20;
+
+    private const BUDGET = 500;
+
+    public function index(StorefrontService $storefront)
     {
-        $heroBanners = Banner::active()
-            ->where('position', 'home_hero')
-            ->orderBy('order')
-            ->get();
+        $heroBanners = Banner::active()->where('position', 'home_hero')->orderBy('order')->get();
+        $sideBanners = Banner::active()->where('position', 'home_secondary')->orderBy('order')->take(3)->get();
 
-        $promoBanners = Banner::active()
-            ->where('position', 'home_secondary')
-            ->orderBy('order')
-            ->take(3)
-            ->get();
-
-        $featuredCategories = Category::where('is_active', true)
-            ->where('is_featured', true)
-            ->withCount('products')
-            ->orderBy('order')
-            ->take(8)
-            ->get();
-
-        $flashSales = FlashSale::with('product.primaryImage')
-            ->active()
-            ->latest()
-            ->take(10)
-            ->get();
-
-        $localBrands = Brand::where('is_local', true)
-            ->where('is_active', true)
-            ->orderBy('order')
-            ->get();
-
-        // Get categories marked for homepage with their product counts
-        $newArrivalsCats = Category::where('is_active', true)
-            ->where('show_in_homepage', true)
-            ->whereIn('homepage_section', ['new_arrivals', 'both'])
-            ->get(['id', 'homepage_product_count']);
-        
-        $trendingCats = Category::where('is_active', true)
-            ->where('show_in_homepage', true)
-            ->whereIn('homepage_section', ['trending', 'both'])
-            ->get(['id', 'homepage_product_count']);
-
-        // Build new arrivals: random products from each category marked for new_arrivals
-        $newArrivals = collect();
-        foreach ($newArrivalsCats as $cat) {
-            $count = $cat->homepage_product_count ?: 8;
-            $products = Product::where('is_active', true)
-                ->where('status', 'published')
-                ->where('category_id', $cat->id)
-                ->with(['category', 'brand', 'primaryImage', 'activeVariants'])
-                ->inRandomOrder()
-                ->take($count)
-                ->get();
-            $newArrivals = $newArrivals->concat($products);
+        // No secondary banners: the last three hero banners fill the small tiles instead.
+        if ($sideBanners->isEmpty() && $heroBanners->count() > 1) {
+            $slides = max(1, $heroBanners->count() - 3);
+            $sideBanners = $heroBanners->slice($slides)->values();
+            $heroBanners = $heroBanners->take($slides);
         }
-        // Also include products marked as is_new
-        $newCount = max(0, 12 - $newArrivals->count());
-        if ($newCount > 0) {
-            $extraNew = Product::where('is_active', true)
-                ->where('status', 'published')
-                ->where('is_new', true)
-                ->where(function ($q) {
-                    $q->whereNull('new_expires_at')
-                      ->orWhereDate('new_expires_at', '>=', now()->toDateString());
-                })
-                ->whereNotIn('id', $newArrivals->pluck('id'))
-                ->with(['category', 'brand', 'primaryImage', 'activeVariants'])
-                ->inRandomOrder()
-                ->take($newCount)
-                ->get();
-            $newArrivals = $newArrivals->concat($extraNew);
-        }
-        $newArrivals = $newArrivals->take(20);
 
-        // Build bestsellers: random products from each category marked for trending
-        $bestsellers = collect();
-        foreach ($trendingCats as $cat) {
-            $count = $cat->homepage_product_count ?: 8;
-            $products = Product::where('is_active', true)
-                ->where('status', 'published')
-                ->where('category_id', $cat->id)
-                ->with(['category', 'brand', 'primaryImage', 'activeVariants'])
-                ->inRandomOrder()
-                ->take($count)
-                ->get();
-            $bestsellers = $bestsellers->concat($products);
-        }
-        // Also include products marked as is_bestseller
-        $bsCount = max(0, 12 - $bestsellers->count());
-        if ($bsCount > 0) {
-            $extraBs = Product::where('is_active', true)
-                ->where('status', 'published')
-                ->where('is_bestseller', true)
-                ->whereNotIn('id', $bestsellers->pluck('id'))
-                ->with(['category', 'brand', 'primaryImage', 'activeVariants'])
-                ->inRandomOrder()
-                ->take($bsCount)
-                ->get();
-            $bestsellers = $bestsellers->concat($extraBs);
-        }
-        $bestsellers = $bestsellers->take(20);
+        $flashSales = FlashSale::with('product.primaryImage')->active()->latest()->take(5)->get()
+            ->filter(fn ($sale) => $sale->product)
+            ->values();
 
-        $featured = Product::where('is_active', true)
-            ->where('status', 'published')
-            ->where('is_featured', true)
-            ->with(['category', 'brand', 'primaryImage', 'activeVariants'])
-            ->inRandomOrder()
-            ->take(8)
-            ->get();
+        // The listing repeats this order when it gets the same seed, so "load more" never repeats a product.
+        $feedSeed = random_int(1, 999999);
+        $feed = $storefront->visibleProducts()->inRandomOrder($feedSeed)->paginate(self::FEED_SIZE);
 
-        return view('home', compact(
-            'heroBanners',
-            'promoBanners',
-            'featuredCategories',
-            'flashSales',
-            'localBrands',
-            'newArrivals',
-            'bestsellers',
-            'featured'
-        ));
+        return view('home', [
+            'heroBanners' => $heroBanners,
+            'sideBanners' => $sideBanners,
+            'categories' => $storefront->categories(),
+            'panels' => $this->panels($storefront),
+            'flashSales' => $flashSales,
+            'feed' => $feed,
+            'feedSeed' => $feedSeed,
+            'wishlistProductIds' => Auth::check()
+                ? Auth::user()->wishlists()->pluck('product_id')->toArray()
+                : [],
+        ]);
+    }
+
+    /**
+     * The small two-product panels. A panel appears only when two real products fit it,
+     * and "best sellers" only when something has actually been sold or marked as such.
+     */
+    private function panels(StorefrontService $storefront): Collection
+    {
+        $pick = fn ($query) => $query->whereHas('primaryImage')->take(2)->get();
+
+        $bestsellers = $pick($storefront->visibleProducts()->where('sales_count', '>', 0)->orderByDesc('sales_count'));
+        if ($bestsellers->count() < 2) {
+            $bestsellers = $pick($storefront->visibleProducts()->where('is_bestseller', true)->inRandomOrder());
+        }
+
+        return collect([
+            [
+                'title' => __('messages.ui.deals_today'),
+                'url' => route('products.index', ['filter' => 'sale']),
+                'products' => $pick($storefront->visibleProducts()
+                    ->whereNotNull('sale_price')->whereColumn('sale_price', '<', 'price')->inRandomOrder()),
+            ],
+            [
+                'title' => __('messages.ui.bestsellers'),
+                'url' => route('products.index', ['sort' => 'popular']),
+                'products' => $bestsellers,
+            ],
+            [
+                'title' => __('messages.ui.new_in'),
+                'url' => route('products.index', ['filter' => 'new']),
+                'products' => $pick($storefront->visibleProducts()->latest()),
+            ],
+            [
+                'title' => __('messages.ui.under_amount', ['amount' => money(self::BUDGET)]),
+                'url' => route('products.index', ['max_price' => self::BUDGET]),
+                'products' => $pick($storefront->visibleProducts()->where('price', '<=', self::BUDGET)->inRandomOrder()),
+            ],
+        ])->filter(fn ($panel) => $panel['products']->count() === 2)->take(3)->values();
     }
 }

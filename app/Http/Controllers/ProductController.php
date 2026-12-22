@@ -7,7 +7,6 @@ use App\Models\Category;
 use App\Models\Brand;
 use App\Models\Attribute;
 use App\Models\AttributeValue;
-use App\Models\SheinProduct;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -15,15 +14,10 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        // Check if user wants to view Shein products
-        if ($request->has('source') && $request->source === 'shein') {
-            return $this->sheinProducts($request);
-        }
-
         $query = Product::query()
             ->where('is_active', true)
             ->where('status', 'published')
-            ->with(['category', 'brand', 'primaryImage', 'activeVariants']);
+            ->with(['category', 'brand', 'primaryImage', 'images', 'activeVariants']);
 
         // Filter by category
         if ($request->has('category')) {
@@ -39,6 +33,15 @@ class ProductController extends Controller
             });
         }
 
+        // Search by name or SKU
+        if ($request->has('search') && $search = trim((string) $request->search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name_ar', 'like', "%{$search}%")
+                    ->orWhere('name_en', 'like', "%{$search}%")
+                    ->orWhere('sku', 'like', "%{$search}%");
+            });
+        }
+
         // Price range filter
         if ($request->has('min_price') && is_numeric($request->min_price)) {
             $query->where('price', '>=', $request->min_price);
@@ -47,8 +50,15 @@ class ProductController extends Controller
             $query->where('price', '<=', $request->max_price);
         }
 
-        // Sorting
-        $sortBy = $request->get('sort', 'random');
+        // Quick filters used by the main navigation
+        $filter = $request->get('filter');
+        if ($filter === 'sale') {
+            $query->whereNotNull('sale_price')->whereColumn('sale_price', '<', 'price');
+        }
+
+        // Sorting ("New in" defaults to newest first)
+        $randomSeed = $request->integer('seed') ?: random_int(1, 999999);
+        $sortBy = $request->get('sort', $filter === 'new' ? 'newest' : 'random');
         switch ($sortBy) {
             case 'price_low':
                 $query->orderBy('price', 'asc');
@@ -67,25 +77,34 @@ class ProductController extends Controller
                 break;
             case 'random':
             default:
-                // RAND() changes order on every query → different order each visit/click
-                $query->inRandomOrder();
+                // A new order on each visit, but the same one for "load more": the page sends its
+                // seed back, otherwise products would repeat or go missing between pages.
+                $query->inRandomOrder($randomSeed);
         }
 
-        $products = $query->paginate(24);
+        $perPage = $request->integer('per') === 20 ? 20 : 24;
+        $products = $query->paginate($perPage)->withQueryString();
 
         // Get filter options
         $categories = Category::where('is_active', true)->orderBy('name_ar')->get();
-        $brands = Brand::where('is_active', true)->orderBy('name_ar')->get();
+        $brands = Brand::where('is_active', true)
+            ->whereHas('products', fn ($q) => $q->where('is_active', true)->where('status', 'published'))
+            ->orderBy('name_ar')->get();
         $attributes = Attribute::where('is_filterable', true)
             ->with('activeValues')
             ->orderBy('order')
             ->get();
 
-        return view('products.index', compact('products', 'categories', 'brands', 'attributes'));
+        return view('products.index', compact('products', 'categories', 'brands', 'attributes', 'randomSeed'));
     }
 
     public function show($slug)
     {
+        // Addresses from before products:hide-supplier
+        if (str_starts_with($slug, 'shein-') && Product::where('slug', $slug)->doesntExist()) {
+            return redirect()->route('products.show', preg_replace('/^shein-(sh-)?/', 'sm-', $slug), 301);
+        }
+
         $product = Product::where('slug', $slug)
             ->where('is_active', true)
             ->where('status', 'published')
@@ -107,7 +126,7 @@ class ProductController extends Controller
             ->where('id', '!=', $product->id)
             ->where('is_active', true)
             ->where('status', 'published')
-            ->with(['primaryImage', 'activeVariants'])
+            ->with(['primaryImage', 'images', 'activeVariants'])
             ->take(8)
             ->get();
 
@@ -118,9 +137,25 @@ class ProductController extends Controller
                 'sale_price'   => $v->sale_price ? (float) $v->sale_price : null,
                 'stock'        => $v->stock_quantity ?? 0,
                 'stock_status' => $v->stock_status ?? 'instock',
-                'image'        => $v->image ? asset('storage/' . $v->image) : null,
+                // Full addresses point to the supplier's picture server: never send them to the page
+                'image'        => $v->image && ! str_starts_with($v->image, 'http') ? asset('storage/' . $v->image) : null,
             ]];
         });
+
+        // When variants have different final prices, show a range on the product page
+        $variantFinalPrices = $variantsMap
+            ->map(fn ($v) => $v['sale_price'] ?? $v['price'] ?? 0)
+            ->filter(fn ($p) => $p > 0)
+            ->values();
+
+        $priceRange = null;
+        if ($variantFinalPrices->count() > 1) {
+            $min = $variantFinalPrices->min();
+            $max = $variantFinalPrices->max();
+            if ($min != $max) {
+                $priceRange = ['min' => $min, 'max' => $max];
+            }
+        }
 
         $allVariantValueIds = $product->variants
             ->flatMap(fn ($v) => array_values((array) ($v->attributes ?? [])))
@@ -201,60 +236,6 @@ class ProductController extends Controller
             $inWishlist = $product->wishlists()->where('user_id', Auth::id())->exists();
         }
 
-        return view('products.show', compact('product', 'relatedProducts', 'variantsMap', 'inWishlist', 'productAttrGroups', 'variantAttrMap', 'colorImagesMap'));
-    }
-
-    /**
-     * Display Shein products
-     */
-    protected function sheinProducts(Request $request)
-    {
-        $query = SheinProduct::query()
-            ->where('is_active', true)
-            ->with('category');
-
-        // Filter by category
-        if ($request->has('category')) {
-            $query->where('category_id', $request->category);
-        }
-
-        // Filter by stock
-        if ($request->has('stock') && $request->stock === 'in_stock') {
-            $query->where('in_stock', true);
-        }
-
-        // Search
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('name_ar', 'like', "%{$search}%")
-                    ->orWhere('name_en', 'like', "%{$search}%");
-            });
-        }
-
-        // Sorting
-        $sortBy = $request->get('sort', 'random');
-        switch ($sortBy) {
-            case 'price_low':
-                $query->orderBy('price_egp', 'asc');
-                break;
-            case 'price_high':
-                $query->orderBy('price_egp', 'desc');
-                break;
-            case 'newest':
-                $query->latest();
-                break;
-            case 'random':
-            default:
-                $query->inRandomOrder();
-        }
-
-        $products = $query->paginate(24)->withQueryString();
-        $categories = Category::where('is_active', true)
-            ->where('shein_fetch_method', '!=', 'none')
-            ->orderBy('name_ar')
-            ->get(['id', 'name_ar', 'name_en']);
-
-        return view('products.shein', compact('products', 'categories'));
+        return view('products.show', compact('product', 'relatedProducts', 'variantsMap', 'inWishlist', 'productAttrGroups', 'variantAttrMap', 'colorImagesMap', 'priceRange'));
     }
 }

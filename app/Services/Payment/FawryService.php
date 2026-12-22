@@ -11,12 +11,22 @@ class FawryService implements PaymentGatewayInterface
 
     public function __construct()
     {
-        $this->merchantCode = config("services.fawry.merchant_code", "");
-        $this->securityKey = config("services.fawry.security_key", "");
-        $this->isLive = config("services.fawry.live", false);
+        $this->merchantCode = (string) config("services.fawry.merchant_code");
+        $this->securityKey = (string) config("services.fawry.security_key");
+        $this->isLive = (bool) config("services.fawry.live");
         $this->baseUrl = $this->isLive
             ? "https://www.atfawry.com/ECommerceWeb/Fawry/payments"
             : "https://atfawry.fawrystaging.com/ECommerceWeb/Fawry/payments";
+    }
+
+    /**
+     * This integration was never finished: initiatePayment() builds a request but
+     * doesn't send it to Fawry, and the callback signature isn't Fawry's. Keys alone
+     * can't make it work, so it stays hidden until that is written.
+     */
+    public function unavailableReason(bool $forAdmin = false): ?string
+    {
+        return "not_built";
     }
 
     public function initiatePayment(array $orderData): array
@@ -70,11 +80,16 @@ class FawryService implements PaymentGatewayInterface
     {
         try {
             $merchantRefNum = $paymentData["merchantRefNum"] ?? "";
-            $signature = $paymentData["signature"] ?? "";
+            $signature = (string) ($paymentData["signature"] ?? "");
+
+            // Without a secret anyone could compute the signature.
+            if ($this->securityKey === "") {
+                return ["success" => false, "message" => "بوابة فوري غير مفعلة"];
+            }
 
             $expectedSignature = hash("sha256", $this->merchantCode . $merchantRefNum . $this->securityKey);
 
-            if ($signature !== $expectedSignature) {
+            if (!hash_equals($expectedSignature, $signature)) {
                 return ["success" => false, "message" => "توقيع غير صالح"];
             }
 

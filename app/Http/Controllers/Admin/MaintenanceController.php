@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Support\MaintenanceWindow;
 use App\Services\BackupService;
 use App\Models\CronJob;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -62,9 +64,21 @@ class MaintenanceController extends Controller
             ],
         ];
 
+        $sshLogs = $this->getSshLogs(100);
+
         return view('admin.maintenance.index', compact(
-            'backups', 'systemInfo', 'databaseSize', 'storageSize', 'fullInfo', 'cronJobs'
+            'backups', 'systemInfo', 'databaseSize', 'storageSize', 'fullInfo', 'cronJobs', 'sshLogs'
         ));
+    }
+
+    public function sshLogs(Request $request)
+    {
+        $logs = $this->getSshLogs(100);
+
+        return response()->json([
+            'logs' => $logs,
+            'count' => count($logs),
+        ]);
     }
 
     public function createBackup(Request $request)
@@ -482,13 +496,16 @@ class MaintenanceController extends Controller
         }
     }
 
-    // Maintenance Mode Management
+    // Maintenance Mode Management (times are typed and shown in store time, stored in UTC)
     public function getMaintenanceSettings()
     {
         return response()->json([
             'maintenance_mode' => Setting::get('maintenance_mode', false),
             'maintenance_type' => Setting::get('maintenance_type', 'maintenance'),
-            'maintenance_until' => Setting::get('maintenance_until'),
+            'state' => MaintenanceWindow::state(),
+            'from' => MaintenanceWindow::display(MaintenanceWindow::from()),
+            'until' => MaintenanceWindow::display(MaintenanceWindow::until()),
+            'timezone' => MaintenanceWindow::timezone(),
         ]);
     }
 
@@ -497,17 +514,16 @@ class MaintenanceController extends Controller
         $request->validate([
             'maintenance_mode' => 'required|boolean',
             'maintenance_type' => 'required|in:maintenance,coming_soon',
+            'maintenance_from' => 'nullable|date',
             'maintenance_until' => 'nullable|date',
         ]);
 
-        Setting::set('maintenance_mode', $request->maintenance_mode, 'boolean', 'maintenance');
-        Setting::set('maintenance_type', $request->maintenance_type, 'string', 'maintenance');
-
-        if ($request->maintenance_until) {
-            Setting::set('maintenance_until', $request->maintenance_until, 'string', 'maintenance');
-        } else {
-            Setting::where('key', 'maintenance_until')->delete();
+        if ($error = $this->saveMaintenanceWindow($request->maintenance_from, $request->maintenance_until)) {
+            return response()->json(['success' => false, 'message' => $error], 422);
         }
+
+        Setting::set('maintenance_mode', $request->boolean('maintenance_mode'), 'boolean', 'maintenance');
+        Setting::set('maintenance_type', $request->maintenance_type, 'string', 'maintenance');
 
         return response()->json([
             'success' => true,
@@ -519,32 +535,207 @@ class MaintenanceController extends Controller
     {
         $request->validate([
             'type' => 'required|in:maintenance,coming_soon',
+            'from' => 'nullable|date',
             'until' => 'nullable|date',
         ]);
+
+        if ($error = $this->saveMaintenanceWindow($request->from, $request->until)) {
+            return response()->json(['success' => false, 'message' => $error], 422);
+        }
 
         Setting::set('maintenance_mode', true, 'boolean', 'maintenance');
         Setting::set('maintenance_type', $request->type, 'string', 'maintenance');
 
-        if ($request->until) {
-            Setting::set('maintenance_until', $request->until, 'string', 'maintenance');
-        }
+        $label = $request->type === 'coming_soon' ? 'وضع "قريباً"' : 'وضع الصيانة';
+        $from = MaintenanceWindow::display(MaintenanceWindow::from());
 
         return response()->json([
             'success' => true,
-            'message' => $request->type === 'coming_soon' 
-                ? 'تم تفعيل وضع "قريباً" بنجاح' 
-                : 'تم تفعيل وضع الصيانة بنجاح',
+            'message' => MaintenanceWindow::state() === MaintenanceWindow::SCHEDULED
+                ? "تمت جدولة {$label}: يبدأ {$from['text']} بتوقيت مصر"
+                : "تم تفعيل {$label} بنجاح",
         ]);
     }
 
     public function disableMaintenance()
     {
-        Setting::set('maintenance_mode', false, 'boolean', 'maintenance');
-        Setting::where('key', 'maintenance_until')->delete();
+        MaintenanceWindow::turnOff();
 
         return response()->json([
             'success' => true,
             'message' => 'تم تعطيل وضع الصيانة بنجاح',
         ]);
+    }
+
+    /**
+     * Check and store the start and end times (empty = none). A start time in the past means "now".
+     * Returns an error message, or null when saved.
+     */
+    private function saveMaintenanceWindow(?string $fromInput, ?string $untilInput): ?string
+    {
+        $from = MaintenanceWindow::parse(MaintenanceWindow::fromInput($fromInput));
+        $until = MaintenanceWindow::parse(MaintenanceWindow::fromInput($untilInput));
+
+        if ($from && $from->lessThanOrEqualTo(now())) {
+            $from = null;
+        }
+        if ($until && $until->lessThanOrEqualTo(now())) {
+            return 'وقت الانتهاء لازم يكون بعد الوقت الحالي';
+        }
+        if ($from && $until && $until->lessThanOrEqualTo($from)) {
+            return 'وقت الانتهاء لازم يكون بعد وقت البداية';
+        }
+
+        MaintenanceWindow::put('maintenance_from', $from?->toIso8601ZuluString());
+        MaintenanceWindow::put('maintenance_until', $until?->toIso8601ZuluString());
+
+        return null;
+    }
+
+    /**
+     * Fetch recent SSH login/attempt logs from system log sources.
+     */
+    protected function getSshLogs(int $limit = 100): array
+    {
+        $sources = [
+            storage_path('logs/sshd.log'),
+            '/var/log/auth.log',
+            '/var/log/secure',
+        ];
+
+        $lines = [];
+        foreach ($sources as $path) {
+            if (File::exists($path) && File::isReadable($path)) {
+                $lines = $this->tailFile($path, $limit * 10);
+                break;
+            }
+        }
+
+        if (empty($lines)) {
+            $output = shell_exec('journalctl -u ssh -u sshd -n ' . escapeshellarg($limit) . ' --no-pager 2>/dev/null');
+            if (!empty($output)) {
+                $lines = explode("\n", trim($output));
+            }
+        }
+
+        if (empty($lines)) {
+            return [];
+        }
+
+        $logs = [];
+        foreach (array_reverse($lines) as $line) {
+            $line = trim($line);
+            if ($line === '' || stripos($line, 'sshd') === false) {
+                continue;
+            }
+
+            $log = $this->parseSshLogLine($line);
+            if ($log) {
+                $logs[] = $log;
+            }
+
+            if (count($logs) >= $limit) {
+                break;
+            }
+        }
+
+        return $logs;
+    }
+
+    /**
+     * Read the last N lines of a file via tail.
+     */
+    protected function tailFile(string $path, int $lines = 100): array
+    {
+        $output = [];
+        $returnCode = 0;
+        exec('tail -n ' . escapeshellarg($lines) . ' ' . escapeshellarg($path) . ' 2>/dev/null', $output, $returnCode);
+
+        return $returnCode === 0 ? $output : [];
+    }
+
+    /**
+     * Parse a single SSH log line into structured data.
+     */
+    protected function parseSshLogLine(string $line): ?array
+    {
+        if (!preg_match('/^(\S+(?:\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})?)\s+(\S+)\s+(\S+(?:\[\d+\])?:)\s*(.*)$/', $line, $m)) {
+            return null;
+        }
+
+        $timestampRaw = $m[1];
+        $process = rtrim($m[3], ':');
+        $message = $m[4];
+
+        $type = 'other';
+        $user = null;
+        $ip = null;
+        $port = null;
+
+        if (preg_match('/Accepted\s+\S+\s+for\s+(?P<user>\S+)\s+from\s+(?P<ip>\S+)(?:\s+port\s+(?P<port>\d+))?/i', $message, $matches)) {
+            $type = 'accepted';
+            $user = $matches['user'] ?? null;
+            $ip = $matches['ip'] ?? null;
+            $port = $matches['port'] ?? null;
+        } elseif (preg_match('/Failed\s+password\s+for\s+(?:invalid\s+user\s+)?(?P<user>\S+)\s+from\s+(?P<ip>\S+)(?:\s+port\s+(?P<port>\d+))?/i', $message, $matches)) {
+            $type = 'failed';
+            $user = $matches['user'] ?? null;
+            $ip = $matches['ip'] ?? null;
+            $port = $matches['port'] ?? null;
+        } elseif (preg_match('/Invalid\s+user\s+(?P<user>\S+)\s+from\s+(?P<ip>\S+)(?:\s+port\s+(?P<port>\d+))?/i', $message, $matches)) {
+            $type = 'invalid';
+            $user = $matches['user'] ?? null;
+            $ip = $matches['ip'] ?? null;
+            $port = $matches['port'] ?? null;
+        } elseif (preg_match('/Connection\s+closed\s+(?:by\s+)?(?:(?:authenticating|invalid)\s+user\s+(?P<user>\S+)\s+)?(?P<ip>\d[\d.:]+)(?:\s+port\s+(?P<port>\d+))?(?:\s+\[preauth\])?/i', $message, $matches)) {
+            $type = 'closed';
+            $user = $matches['user'] ?? null;
+            if ($user === '') {
+                $user = null;
+            }
+            $ip = $matches['ip'] ?? null;
+            $port = $matches['port'] ?? null;
+        } elseif (preg_match('/Disconnect(?:ed|ing)\s+(?:from\s+)?(?:authenticating\s+user\s+|invalid\s+user\s+)?(?P<user>\S+)?\s+(?P<ip>\d[\d.:]+)(?:\s+port\s+(?P<port>\d+))?(?:\s+\[preauth\])?/i', $message, $matches)) {
+            $type = 'disconnected';
+            $user = $matches['user'] ?? null;
+            if ($user === '') {
+                $user = null;
+            }
+            $ip = $matches['ip'] ?? null;
+            $port = $matches['port'] ?? null;
+        } elseif (preg_match('/authentication\s+failure\b/i', $message, $matches)) {
+            $type = 'auth_failure';
+            if (preg_match('/rhost=(?P<ip>\S+)/', $message, $m2)) {
+                $ip = $m2['ip'];
+            }
+            if (preg_match('/user=(?P<user>\S+)/', $message, $m2)) {
+                $user = $m2['user'];
+            } elseif (preg_match('/logname=(?P<user>[^\s;]+)/', $message, $m2) && $m2['user'] !== '') {
+                $user = $m2['user'];
+            }
+        }
+
+        return [
+            'timestamp' => $this->formatSshTimestamp($timestampRaw),
+            'timestampRaw' => $timestampRaw,
+            'process' => $process,
+            'message' => $message,
+            'type' => $type,
+            'user' => $user,
+            'ip' => $ip,
+            'port' => $port,
+        ];
+    }
+
+    /**
+     * Format an SSH log timestamp to the application timezone.
+     */
+    protected function formatSshTimestamp(string $raw): string
+    {
+        try {
+            return Carbon::parse($raw)->tz(config('app.timezone'))->format('Y-m-d H:i:s');
+        } catch (\Exception $e) {
+            return $raw;
+        }
     }
 }

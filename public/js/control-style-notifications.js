@@ -14,6 +14,11 @@ class AdminNotifications {
         this.pollingFrequency = 15000; // 15 seconds
         this.lastNotificationId = 0;
         this.baseUrl = '/control-style/notifications';
+        this.offset = 0;
+        this.limit = 10;
+        this.hasMore = false;
+        this.loadingMore = false;
+        this.scrollListener = null;
 
         this.init();
     }
@@ -21,7 +26,7 @@ class AdminNotifications {
     init() {
         this.createNotificationElements();
         this.setupEventListeners();
-        this.loadNotifications();
+        this.loadNotifications(true);
         this.startPolling();
     }
 
@@ -113,7 +118,25 @@ class AdminNotifications {
     openPopup() {
         this.popupContainer.classList.remove('hidden');
         this.isOpen = true;
-        this.loadNotifications();
+        this.offset = 0;
+        this.hasMore = true;
+        this.loadNotifications(true);
+        this.attachScrollListener();
+    }
+
+    attachScrollListener() {
+        if (this.scrollListener) {
+            this.notificationsList?.removeEventListener('scroll', this.scrollListener);
+        }
+        this.scrollListener = () => {
+            if (!this.notificationsList || this.loadingMore || !this.hasMore) return;
+            const el = this.notificationsList;
+            // Load more when near the bottom (within 40px).
+            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 40) {
+                this.loadNotifications(false);
+            }
+        };
+        this.notificationsList?.addEventListener('scroll', this.scrollListener);
     }
 
     closePopup() {
@@ -125,9 +148,17 @@ class AdminNotifications {
         return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     }
 
-    async loadNotifications() {
+    async loadNotifications(reset = false) {
+        if (this.loadingMore) return;
+        this.loadingMore = true;
+
+        if (reset) {
+            this.offset = 0;
+            this.hasMore = true;
+        }
+
         try {
-            const response = await fetch(`${this.baseUrl}/recent?limit=10`, {
+            const response = await fetch(`${this.baseUrl}/recent?limit=${this.limit}&offset=${this.offset}`, {
                 headers: {
                     'X-CSRF-TOKEN': this.getCsrf(),
                     'Accept': 'application/json',
@@ -140,26 +171,35 @@ class AdminNotifications {
 
             const data = await response.json();
             this.updateUnreadBadge(data.unread_count);
-            this.renderNotifications(data.notifications);
+            this.hasMore = !!data.has_more;
+            this.renderNotifications(data.notifications, reset);
 
-            // Play sound + show toast on new notification
-            if (data.notifications.length > 0) {
-                const latestId = data.notifications[0].id;
-                if (latestId > this.lastNotificationId && this.lastNotificationId !== 0) {
-                    this.playSound();
-                    this.showToast(data.notifications[0]);
+            if (reset) {
+                // Play sound + show toast on new notification (only on first load)
+                if (data.notifications.length > 0) {
+                    const latestId = data.notifications[0].id;
+                    if (latestId > this.lastNotificationId && this.lastNotificationId !== 0) {
+                        this.playSound();
+                        this.showToast(data.notifications[0]);
+                    }
+                    this.lastNotificationId = Math.max(this.lastNotificationId, latestId);
                 }
-                this.lastNotificationId = Math.max(this.lastNotificationId, latestId);
             }
+
+            this.offset += data.notifications.length;
         } catch (error) {
             console.error('Failed to load notifications:', error);
+        } finally {
+            this.loadingMore = false;
         }
     }
 
-    renderNotifications(notifications) {
+    renderNotifications(notifications, reset = false) {
         if (!this.notificationsList) return;
 
-        if (notifications.length === 0) {
+        if (reset) this.notificationsList.innerHTML = '';
+
+        if (notifications.length === 0 && reset) {
             this.notificationsList.innerHTML = `
                 <div class="flex flex-col items-center justify-center p-8 text-gray-400">
                     <i class="fas fa-bell-slash text-4xl mb-3"></i>
@@ -169,7 +209,7 @@ class AdminNotifications {
             return;
         }
 
-        this.notificationsList.innerHTML = notifications.map(n => `
+        const itemsHtml = notifications.map(n => `
             <div class="relative notification-item border-b border-gray-100 hover:bg-gray-50 transition-colors ${n.is_read ? 'opacity-60' : 'bg-blue-50/30'}"
                  data-notification-id="${n.id}">
                 <a href="${n.url || '#'}"
@@ -200,6 +240,28 @@ class AdminNotifications {
                 </button>
             </div>
         `).join('');
+
+        // Remove any previous footer sentinel before re-appending.
+        const oldFooter = this.notificationsList.querySelector('#notif-load-more');
+        if (oldFooter) oldFooter.remove();
+
+        if (reset) {
+            this.notificationsList.innerHTML = itemsHtml;
+        } else {
+            this.notificationsList.insertAdjacentHTML('beforeend', itemsHtml);
+        }
+
+        if (this.hasMore) {
+            this.notificationsList.insertAdjacentHTML('beforeend', `
+                <div id="notif-load-more" class="flex items-center justify-center p-3 text-gray-400 text-xs">
+                    <i class="fas fa-spinner fa-spin ml-2"></i> جارٍ التحميل...
+                </div>
+            `);
+        } else if (!reset) {
+            this.notificationsList.insertAdjacentHTML('beforeend', `
+                <div class="text-center p-3 text-gray-300 text-xs">انتهت الإشعارات</div>
+            `);
+        }
     }
 
     getTypeColor(type) {
@@ -254,7 +316,7 @@ class AdminNotifications {
                 if (dot) dot.remove();
             }
 
-            await this.loadNotifications();
+            await this.loadNotifications(true);
         } catch (error) {
             console.error('Failed to mark as read:', error);
         }
@@ -269,7 +331,7 @@ class AdminNotifications {
                     'X-CSRF-TOKEN': this.getCsrf(),
                 },
             });
-            await this.loadNotifications();
+            await this.loadNotifications(true);
         } catch (error) {
             console.error('Failed to mark all as read:', error);
         }
@@ -289,7 +351,7 @@ class AdminNotifications {
                     'X-CSRF-TOKEN': this.getCsrf(),
                 },
             });
-            await this.loadNotifications();
+            await this.loadNotifications(true);
         } catch (error) {
             console.error('Failed to delete notification:', error);
         }
@@ -305,16 +367,16 @@ class AdminNotifications {
                     'X-CSRF-TOKEN': this.getCsrf(),
                 },
             });
-            await this.loadNotifications();
+            await this.loadNotifications(true);
         } catch (error) {
             console.error('Failed to clear read:', error);
         }
     }
 
     startPolling() {
-        this.loadNotifications();
+        this.loadNotifications(true);
         this.pollingInterval = setInterval(() => {
-            this.loadNotifications();
+            this.loadNotifications(true);
         }, this.pollingFrequency);
     }
 

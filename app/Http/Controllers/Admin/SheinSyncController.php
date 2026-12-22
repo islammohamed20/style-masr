@@ -11,11 +11,14 @@ use App\Models\ProductVariant;
 use App\Models\AttributeValue;
 use App\Models\ReqableTraffic;
 use App\Models\SheinProduct;
+use App\Models\SheinSyncBatch;
 use App\Models\SheinSyncSetting;
 use App\Services\ImageService;
 use App\Services\SheinProductSyncService;
+use App\Services\SheinBatchStockSyncService;
 use App\Services\OtCommerceService;
 use App\Helpers\SheinPriceHelper;
+use App\Jobs\SyncSheinStockBatch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -24,6 +27,10 @@ use Illuminate\Support\Str;
 
 class SheinSyncController extends Controller
 {
+    /** Cache category keyword / shein_category_id maps to avoid N+1 queries while normalizing many products. */
+    protected static ?array $categoryKeywordMap = null;
+    protected static ?array $sheinCategoryIdMap = null;
+
     public function __construct(
         protected ImageService $imageService,
         protected SheinProductSyncService $sheinSyncService,
@@ -76,6 +83,157 @@ class SheinSyncController extends Controller
             'sheinCategories',
             'settings'
         ));
+    }
+
+    /**
+     * BrightData batch stock sync — monitoring page.
+     */
+    public function brightdataSync(Request $request)
+    {
+        $totalShein = Product::where('sku', 'like', 'SHEIN-%')->count();
+        $inStock    = SheinProduct::where('in_stock', true)->count();
+        $outOfStock = SheinProduct::where('in_stock', false)->count();
+        $neverSynced = Product::where('sku', 'like', 'SHEIN-%')
+            ->whereNull('extra_data->last_stock_sync')
+            ->count();
+
+        $batches = SheinSyncBatch::latest()->take(10)->get();
+
+        return view('admin.shein.brightdata-sync', compact(
+            'totalShein',
+            'inStock',
+            'outOfStock',
+            'neverSynced',
+            'batches'
+        ));
+    }
+
+    /**
+     * Start a new batch sync (dispatches jobs to the queue).
+     */
+    public function startBrightdataSync(Request $request)
+    {
+        $force     = (bool) $request->input('force', false);
+        $batchSize = (int) $request->input('batch_size', 20);
+        $batchSize = max(1, min(100, $batchSize));
+
+        $service = app(SheinBatchStockSyncService::class);
+        $productIds = $service->productQuery($force)->pluck('id')->toArray();
+
+        if (empty($productIds)) {
+            return back()->with('info', 'لا توجد منتجات تحتاج إلى مزامنة حالياً.');
+        }
+
+        $batch = SheinSyncBatch::create([
+            'status'     => 'running',
+            'total'      => count($productIds),
+            'batch_size' => $batchSize,
+            'force'      => $force,
+            'started_at' => now(),
+        ]);
+
+        // Each job processes a chunk of $batchSize products in a single loop,
+        // so a handful of workers can drain thousands of products quickly.
+        $chunks = array_chunk($productIds, $batchSize);
+        foreach ($chunks as $chunk) {
+            SyncSheinStockBatch::dispatch($batch->id, $chunk, count($chunk));
+        }
+
+        return redirect()->route('control-style.shein.brightdata-sync')
+            ->with('success', "تم تشغيل المزامنة لـ {$batch->total} منتجاً.");
+    }
+
+    /**
+     * Stop the currently running batch sync (cancel + clear pending jobs).
+     */
+    public function stopBrightdataSync(Request $request)
+    {
+        $batch = SheinSyncBatch::where('status', 'running')->latest()->first();
+
+        if (!$batch) {
+            return back()->with('info', 'لا توجد مزامنة قيد التشغيل لإيقافها.');
+        }
+
+        // Mark the batch as cancelled so running jobs bail out early.
+        $batch->status = 'cancelled';
+        $batch->finished_at = now();
+        $batch->saveQuietly();
+
+        // Remove any queued jobs so nothing else gets processed.
+        // Pending SHEIN jobs will observe the cancelled batch and exit. Keep
+        // the shared jobs table intact because it may contain unrelated work.
+
+        return redirect()->route('control-style.shein.brightdata-sync')
+            ->with('warning', 'تم إيقاف المزامنة وإلغاء المهام المتبقية.');
+    }
+
+    /**
+     * Live status endpoint (polled by the page).
+     */
+    public function brightdataSyncStatus(Request $request)
+    {
+        $batch = SheinSyncBatch::latest()->first();
+
+        if (!$batch) {
+            return response()->json([
+                'has_batch' => false,
+                'counts'    => [
+                    'total'       => Product::where('sku', 'like', 'SHEIN-%')->count(),
+                    'in_stock'    => SheinProduct::where('in_stock', true)->count(),
+                    'out_of_stock'=> SheinProduct::where('in_stock', false)->count(),
+                    'never_synced'=> Product::where('sku', 'like', 'SHEIN-%')
+                                        ->whereNull('extra_data->last_stock_sync')->count(),
+                ],
+            ]);
+        }
+
+        return response()->json([
+            'has_batch' => true,
+            'batch'     => [
+                'id'         => $batch->id,
+                'status'     => $batch->status,
+                'total'      => $batch->total,
+                'processed'  => $batch->processed,
+                'succeeded'  => $batch->succeeded,
+                'failed'     => $batch->failed,
+                'skipped'    => $batch->skipped,
+                'progress'   => $batch->total > 0
+                    ? round(($batch->processed / $batch->total) * 100) : 0,
+                'errors'     => $batch->errors,
+                'started_at' => $batch->started_at?->toIso8601String(),
+                'finished_at'=> $batch->finished_at?->toIso8601String(),
+            ],
+            'counts' => [
+                'total'        => Product::where('sku', 'like', 'SHEIN-%')->count(),
+                'in_stock'     => SheinProduct::where('in_stock', true)->count(),
+                'out_of_stock' => SheinProduct::where('in_stock', false)->count(),
+                'never_synced' => Product::where('sku', 'like', 'SHEIN-%')
+                                        ->whereNull('extra_data->last_stock_sync')->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * Sync a single product immediately (via BrightData).
+     */
+    public function brightdataSyncSingle(Request $request, Product $product)
+    {
+        $service = app(SheinBatchStockSyncService::class);
+        $sheinUrl = $service->resolveSheinUrl($product);
+
+        if (!$sheinUrl) {
+            return back()->with('error', 'تعذّر تحديد رابط منتج SHEIN.');
+        }
+
+        $parsed = $service->fetchFromShein($sheinUrl);
+        if ($parsed === null) {
+            return back()->with('error', 'فشل تحليل بيانات المنتج من BrightData.');
+        }
+
+        $service->persistStock($product, $parsed);
+        $service->markSynced($product);
+
+        return back()->with('success', "تمت مزامنة المنتج #{$product->id} عبر BrightData.");
     }
 
     /**
@@ -177,7 +335,8 @@ class SheinSyncController extends Controller
     }
 
     /**
-     * Realtime logs stream for admin/shein screen — focused on Traffic operations
+     * Realtime logs stream for admin/shein screen — focused on Traffic operations.
+     * Uses tail to avoid loading multi-megabyte log files into memory.
      */
     public function logsStream(Request $request)
     {
@@ -185,6 +344,7 @@ class SheinSyncController extends Controller
 
         // Build logs from traffic activity log file + laravel.log
         $trafficLogPath = storage_path('logs/traffic.log');
+        $logPath = storage_path('logs/laravel.log');
         $logs = [];
 
         $pushLogs = function (array $sourceLines) use (&$logs): void {
@@ -206,29 +366,20 @@ class SheinSyncController extends Controller
             }
         };
 
-        // Read dedicated traffic log file
-        if (File::exists($trafficLogPath)) {
-            $content = File::get($trafficLogPath);
-            $trafficLines = preg_split("/\r\n|\n|\r/", $content);
-            $pushLogs(array_values($trafficLines));
-        }
+        // Read last N lines from traffic log (avoid loading the whole file)
+        $trafficLines = $this->tailFile($trafficLogPath, $lines * 2);
+        $pushLogs($trafficLines);
 
-        // Also read from laravel.log for shein/traffic/import related entries
-        $logPath = storage_path('logs/laravel.log');
-        if (File::exists($logPath)) {
-            $content = File::get($logPath);
-            $allLines = preg_split("/\r\n|\n|\r/", $content);
-
-            $filtered = array_values(array_filter($allLines, function ($line) {
-                $l = mb_strtolower($line);
-                return str_contains($l, 'traffic')
-                    || str_contains($l, 'reqable')
-                    || str_contains($l, 'import')
-                    || str_contains($l, 'shein');
-            }));
-
-            $pushLogs($filtered);
-        }
+        // Read last N lines from laravel.log then filter in-memory
+        $laravelLines = $this->tailFile($logPath, $lines * 3);
+        $filtered = array_values(array_filter($laravelLines, function ($line) {
+            $l = mb_strtolower($line);
+            return str_contains($l, 'traffic')
+                || str_contains($l, 'reqable')
+                || str_contains($l, 'import')
+                || str_contains($l, 'shein');
+        }));
+        $pushLogs($filtered);
 
         usort($logs, function (array $a, array $b) {
             return $b['timestamp'] <=> $a['timestamp'];
@@ -250,6 +401,33 @@ class SheinSyncController extends Controller
             'cursor' => count($logs),
             'updated_at' => now()->toDateTimeString(),
         ]);
+    }
+
+    /**
+     * Read the last N lines from a file without loading the whole file.
+     * Falls back to a full read on systems without the tail command.
+     */
+    protected function tailFile(string $path, int $lines): array
+    {
+        $lines = max(1, $lines);
+
+        if (!File::exists($path)) {
+            return [];
+        }
+
+        $output = [];
+        $command = 'tail -n ' . escapeshellarg($lines) . ' ' . escapeshellarg($path) . ' 2>/dev/null';
+        exec($command, $output, $returnCode);
+
+        if ($returnCode === 0) {
+            return $output;
+        }
+
+        // Fallback: limited full read (acceptable for small files)
+        $content = File::get($path);
+        $allLines = preg_split("/\r\n|\n|\r/", $content);
+
+        return array_slice(array_values(array_filter($allLines)), -$lines);
     }
 
     /**
@@ -777,7 +955,8 @@ class SheinSyncController extends Controller
                 $extension = 'jpg';
             }
 
-            $filename = 'shein_' . Str::random(16) . '.' . $extension;
+            // Customers see this file name in the picture's address: it must not name the supplier
+            $filename = 'sm_' . Str::random(16) . '.' . $extension;
             $path = 'products/' . $filename;
 
             \Illuminate\Support\Facades\Storage::disk('public')->put($path, $contents);
@@ -795,6 +974,7 @@ class SheinSyncController extends Controller
     public function trafficProducts(Request $request)
     {
         $perPage = 30;
+        $trafficLimit = 100;
         $page = max(1, (int) $request->input('page', 1));
 
         // Use cache to avoid re-extracting from all entries on every page
@@ -886,6 +1066,9 @@ class SheinSyncController extends Controller
                         $p['sizes_with_stock'] = $dd['sizes_with_stock'];
                         $p['sizes'] = array_keys($dd['sizes_with_stock']);
                     }
+                    if (!empty($dd['sizes_with_prices'])) {
+                        $p['sizes_with_prices'] = $dd['sizes_with_prices'];
+                    }
                     // Override price if available
                     if (!empty($dd['sale_price'])) {
                         $p['sale_price'] = $dd['sale_price'];
@@ -923,6 +1106,7 @@ class SheinSyncController extends Controller
                         'all_images' => $dd['all_images'] ?? [],
                         'sizes'      => array_keys($dd['sizes_with_stock'] ?? []),
                         'sizes_with_stock' => $dd['sizes_with_stock'] ?? [],
+                        'sizes_with_prices' => $dd['sizes_with_prices'] ?? [],
                         'sale_price' => $dd['sale_price'] ?? null,
                         'retail_price' => $dd['retail_price'] ?? null,
                         'total_stock' => $dd['total_stock'] ?? null,
@@ -963,14 +1147,47 @@ class SheinSyncController extends Controller
                 $p['color_images'] = $p['color_images'] ?? [];
                 $p['sizes'] = $p['sizes'] ?? [];
                 $p['sizes_with_stock'] = $p['sizes_with_stock'] ?? [];
+                $p['sizes_with_prices'] = $p['sizes_with_prices'] ?? [];
                 $p['shein_cat_id'] = $p['shein_cat_id'] ?? null;
                 $p['local_category_id'] = $p['local_category_id'] ?? null;
             }
             unset($p);
 
+            // Only keep products with complete product-page details:
+            // main image, real colors, sizes, and positive stock for every size.
+            $allProducts = array_values(array_filter($allProducts, function (array $p): bool {
+                if (empty($p['main_image'])) {
+                    return false;
+                }
+                if (empty($p['colors']) || !is_array($p['colors'])) {
+                    return false;
+                }
+                if (empty($p['sizes']) || !is_array($p['sizes'])) {
+                    return false;
+                }
+                if (empty($p['sizes_with_stock']) || !is_array($p['sizes_with_stock'])) {
+                    return false;
+                }
+                // Each listed size must have a matching positive stock entry.
+                foreach ($p['sizes'] as $size) {
+                    if (!isset($p['sizes_with_stock'][$size]) || (int) $p['sizes_with_stock'][$size] <= 0) {
+                        return false;
+                    }
+                }
+                return true;
+            }));
+            unset($p);
+
+            // Cap extracted products at the configured traffic limit
+            $allProducts = array_slice($allProducts, 0, $trafficLimit);
+
             Cache::put($cacheKey, $allProducts, now()->addMinutes(5));
         }
 
+        // Always respect the traffic product limit (defensive against old caches)
+        $allProducts = array_slice($allProducts, 0, $trafficLimit);
+
+        $reachedLimit = count($allProducts) >= $trafficLimit;
         $totalProducts = count($allProducts);
 
         // Manual pagination on products
@@ -1009,9 +1226,23 @@ class SheinSyncController extends Controller
             }
         }
 
+        // Lightweight live endpoint for real-time polling (used by JS auto-refresh)
+        if ($request->has('live')) {
+            return response()->json([
+                'total' => $totalProducts,
+                'limit' => $trafficLimit,
+                'reached_limit' => $reachedLimit,
+                'products' => $pageProducts,
+                'egp_rate' => $egpRate,
+                'markup_percentage' => $markupPercentage,
+            ]);
+        }
+
         return view('admin.shein.traffic-products', compact(
             'paginator',
             'totalProducts',
+            'trafficLimit',
+            'reachedLimit',
             'egpRate',
             'markupPercentage',
             'categories',
@@ -1043,11 +1274,16 @@ class SheinSyncController extends Controller
     {
         $request->validate([
             'goods_id'    => 'required',
-            'category_id' => 'required|exists:categories,id',
+            'category_id' => 'nullable|string',
         ]);
 
         $goodsId = $request->input('goods_id');
         $categoryId = $request->input('category_id');
+
+        // Allow "auto" (or null) to use the detected category from the product data
+        if ($categoryId === 'auto' || $categoryId === null || $categoryId === '') {
+            $categoryId = null;
+        }
 
         // Find the product from cached traffic data
         $cacheKey = 'reqable_extracted_products_v2';
@@ -1062,14 +1298,45 @@ class SheinSyncController extends Controller
         }
 
         if (!$productData) {
+            // The cache may have been cleared by a traffic report or expired.
+            // Force a fresh extraction from ReqableTraffic and try again.
+            $this->trafficProducts(new Request(['_t' => time()]));
+            $allProducts = Cache::get($cacheKey, []);
+            foreach ($allProducts as $p) {
+                if (($p['goods_id'] ?? null) == $goodsId) {
+                    $productData = $p;
+                    break;
+                }
+            }
+
+            if (!$productData) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'لم يتم العثور على المنتج في بيانات Traffic',
+                ], 404);
+            }
+        }
+
+        // Resolve the best matching category automatically when not explicitly selected
+        if (!$categoryId) {
+            $categoryId = $productData['local_category_id']
+                ?? $this->mapSheinCategoryToLocal(
+                    $productData['category'] ?? null,
+                    $productData['name'] ?? null,
+                    $productData['shein_cat_id'] ?? null
+                );
+        }
+
+        if (!$categoryId || !Category::where('id', $categoryId)->where('is_active', true)->exists()) {
             return response()->json([
                 'success' => false,
-                'message' => 'لم يتم العثور على المنتج في بيانات Traffic',
-            ], 404);
+                'message' => 'لم يتم العثور على فئة مناسبة للمنتج',
+            ], 422);
         }
 
         $sku = 'SHEIN-' . $goodsId;
-        $productName = mb_substr($productData['name'], 0, 50);
+        $cleanName = $this->cleanImportedProductName($productData['name'] ?? 'منتج SHEIN');
+        $productName = mb_substr($cleanName, 0, 50);
         $originalPrice = (float)($productData['price'] ?? $productData['sale_price'] ?? 0);
         $currency = $productData['currency'] ?? 'SAR';
         $settings = SheinSyncSetting::getSettings();
@@ -1082,8 +1349,8 @@ class SheinSyncController extends Controller
                 $existing->restore();
             }
             $existing->update([
-                'name_ar'        => mb_substr($productData['name'], 0, 255),
-                'name_en'        => mb_substr($productData['name'], 0, 255),
+                'name_ar'        => mb_substr($cleanName, 0, 255),
+                'name_en'        => mb_substr($cleanName, 0, 255),
                 'price'          => $egpPrice,
                 'category_id'    => $categoryId,
                 'is_active'      => true,
@@ -1097,8 +1364,8 @@ class SheinSyncController extends Controller
         } else {
             $product = Product::create([
                 'sku'            => $sku,
-                'name_ar'        => mb_substr($productData['name'], 0, 255),
-                'name_en'        => mb_substr($productData['name'], 0, 255),
+                'name_ar'        => mb_substr($cleanName, 0, 255),
+                'name_en'        => mb_substr($cleanName, 0, 255),
                 'slug'           => 'shein-' . $goodsId . '-' . Str::random(5),
                 'description_ar' => $productData['description'] ?? 'منتج من SHEIN',
                 'description_en' => 'Product from SHEIN',
@@ -1443,11 +1710,19 @@ class SheinSyncController extends Controller
         $request->validate([
             'goods_ids' => 'required|array|min:1',
             'goods_ids.*' => 'required|string',
-            'category_id' => 'required|exists:categories,id',
+            'category_id' => 'nullable|string',
         ]);
 
         $goodsIds = $request->input('goods_ids');
         $categoryId = $request->input('category_id');
+
+        // When "auto" is passed, each product will resolve to its own detected category
+        $bulkFallbackId = null;
+        if ($categoryId === 'auto' || $categoryId === null || $categoryId === '') {
+            $categoryId = null;
+        } else {
+            $bulkFallbackId = $categoryId;
+        }
         
         $products = Cache::get('reqable_extracted_products_v2', []);
         
@@ -1477,12 +1752,27 @@ class SheinSyncController extends Controller
                 $settings = SheinSyncSetting::getSettings();
                 $egpPrice = $settings->calculatePriceEgp((float)($productData['price'] ?? 0), $productData['currency'] ?? 'SAR');
 
-                // Map category dynamically based on product keywords, fallback to selected category if no match
-                $targetCategoryId = $this->mapSheinCategoryToLocal($productData['category'] ?? null, $productData['name'] ?? null) ?? $categoryId;
+                // Determine the best category for this product
+                $targetCategoryId = $productData['local_category_id']
+                    ?? $this->mapSheinCategoryToLocal(
+                        $productData['category'] ?? null,
+                        $productData['name'] ?? null,
+                        $productData['shein_cat_id'] ?? null
+                    );
 
+                // If a specific category was selected (not auto), use it as fallback
+                $targetCategoryId = $targetCategoryId ?? $bulkFallbackId;
+
+                if (!$targetCategoryId) {
+                    $failed++;
+                    $errors[] = "Product {$goodsId} has no matching category";
+                    continue;
+                }
+
+                $cleanName = $this->cleanImportedProductName($productData['name'] ?? 'منتج SHEIN');
                 $product = Product::create([
-                    'name_ar'            => $productData['name'] ?? 'منتج SHEIN',
-                    'name_en'            => $productData['name'] ?? 'SHEIN Product',
+                    'name_ar'            => $cleanName,
+                    'name_en'            => $cleanName,
                     'slug'               => Str::slug($productData['name'] ?? 'shein-' . $goodsId),
                     'sku'                => 'SHEIN-' . $goodsId,
                     'category_id'        => $targetCategoryId,
@@ -1940,34 +2230,14 @@ class SheinSyncController extends Controller
             }
         }
 
-        // Method 7: If is_single_sku = 0 (multi-variant), add indicator
+        // Method 7: If is_single_sku = 0 (multi-variant) but we have NO real sizes
+        // from the listing API, do NOT invent guessed sizes (e.g. S/M/L). Leave
+        // sizes empty so the product page shows "المقاسات قيد التحميل من SHEIN"
+        // until the real sizes are fetched via BrightData.
         if (empty($sizes)) {
             $isSingleSku = $item['is_single_sku'] ?? null;
             if ($isSingleSku === 0 || $isSingleSku === '0' || $isSingleSku === false) {
-                // Product has multiple SKUs but we don't have specific sizes from listing API
-                // Add category-based default sizes
-                $catLower = mb_strtolower($category ?? '');
-                $isShoe = str_contains($catLower, 'حذاء') || str_contains($catLower, 'أحذية')
-                    || str_contains($catLower, 'صندل') || str_contains($catLower, 'صنادل')
-                    || str_contains($catLower, 'شبشب') || str_contains($catLower, 'شباشب')
-                    || str_contains($catLower, 'قبقاب') || str_contains($catLower, 'قباقيب')
-                    || str_contains($catLower, 'سلايد') || str_contains($catLower, 'مسطحة')
-                    || str_contains($catLower, 'كعب')
-                    || str_contains($catLower, 'shoe') || str_contains($catLower, 'sandal')
-                    || str_contains($catLower, 'boot') || str_contains($catLower, 'slipper');
-                $isTop = str_contains($catLower, 'بلوز') || str_contains($catLower, 'بلوزات')
-                    || str_contains($catLower, 'قميص') || str_contains($catLower, 'قمصان')
-                    || str_contains($catLower, 'تيشيرت') || str_contains($catLower, 'تي شيرت')
-                    || str_contains($catLower, 'ملابس علوية')
-                    || str_contains($catLower, 'top') || str_contains($catLower, 'shirt')
-                    || str_contains($catLower, 'blouse') || str_contains($catLower, 't-shirt');
-                if ($isShoe) {
-                    $sizes = ['35', '36', '37', '38', '39', '40', '41'];
-                } elseif ($isTop) {
-                    $sizes = ['S', 'M', 'L', 'XL', 'XXL'];
-                } else {
-                    $sizes = ['مقاسات متعددة'];
-                }
+                $sizes = [];
             }
         }
 
@@ -1980,11 +2250,16 @@ class SheinSyncController extends Controller
             ?? $item['link']
             ?? null;
         if (!$url && !empty($item['goods_url_name'])) {
-            $url = 'https://www.shein.com/' . $item['goods_url_name'] . '-p-' . $goodsId . '.html';
+            $url = 'https://ar.shein.com/' . $item['goods_url_name'] . '-p-' . $goodsId . '.html';
+        }
+
+        // Normalize any shein.com subdomain to ar.shein.com
+        if ($url && preg_match('#https?://(www\.)?shein\.com#i', $url)) {
+            $url = preg_replace('#https?://(www\.)?shein\.com#i', 'https://ar.shein.com', $url);
         }
 
         // Auto-map SHEIN category to local store category
-        $localCategoryId = $this->mapSheinCategoryToLocal($category, $name);
+        $localCategoryId = $this->mapSheinCategoryToLocal($category, $name, $sheinCatId);
 
         // Description
         $description = $item['goods_desc']
@@ -2164,6 +2439,16 @@ class SheinSyncController extends Controller
             'hair clip' => 8, 'hairpin' => 8, 'hair accessory' => 8,
             'accessor' => 8,
 
+            // === فساتين عربية / Abayas & Dresses (ID: 1) ===
+            'فستان' => 1, 'فساتين' => 1, 'الفساتين' => 1, 'الفستان' => 1,
+            'عباية' => 1, 'عبايات' => 1, 'العباية' => 1, 'العبايات' => 1,
+            'جلابية' => 1, 'جلابيات' => 1, 'قفطان' => 1, 'قفاطين' => 1,
+            'kaftan' => 1, 'kaftans' => 1, 'jalabiya' => 1, 'jalabiyas' => 1,
+            'abaya' => 1, 'abayas' => 1, 'abaya set' => 1,
+            'arabian dress' => 1, 'arabian dresses' => 1,
+            'dress' => 1, 'dresses' => 1, 'maxi dress' => 1, 'midi dress' => 1,
+            'robe' => 1, 'robes' => 1, 'kaftan dress' => 1,
+
             // === بلوزات وقمصان (ID: 2) ===
             'بلوز' => 2, 'بلوزات' => 2, 'قميص' => 2, 'قمصان' => 2,
             'تيشيرت' => 2, 'تي شيرت' => 2, 'توب' => 2, 'تانك' => 2,
@@ -2174,6 +2459,14 @@ class SheinSyncController extends Controller
             'tank' => 2, 'sweater' => 2, 'hoodie' => 2, 'cardigan' => 2,
             'pullover' => 2, 'camisole' => 2, 'camis' => 2,
         ];
+    }
+
+    /** Remove marketplace branding suffixes from customer-facing product names. */
+    protected function cleanImportedProductName(?string $name): string
+    {
+        $name = trim((string) $name);
+        $name = preg_replace('/\s*\|\s*SHEIN\s*$/iu', '', $name) ?? $name;
+        return trim($name) ?: 'منتج من SHEIN';
     }
 
     /**
@@ -2189,7 +2482,9 @@ class SheinSyncController extends Controller
             $kw = mb_strtolower(trim($keyword));
             if ($kw === '') continue;
 
-            if (str_contains($searchText, $kw)) {
+            // Use word boundaries so short keywords like 'ring' do not match
+            // inside 'spring', 'earring', etc. The 'u' flag supports Arabic text.
+            if (preg_match('/\b' . preg_quote($kw, '/') . '\b/iu', $searchText)) {
                 // Score = keyword length (longer = more specific = higher score)
                 $score = mb_strlen($kw);
                 if (!isset($scores[$catId]) || $scores[$catId] < $score) {
@@ -2208,39 +2503,63 @@ class SheinSyncController extends Controller
     }
 
     /**
-     * Map SHEIN category name to local store category by keyword matching
-     * Uses scoring system: longer keyword matches = higher priority
+     * Map SHEIN category/product data to a local store category.
+     *
+     * Priority:
+     * 1. Exact match on Category.shein_category_id.
+     * 2. traffic_keywords defined in the Category table.
+     * 3. Built-in keyword rules.
+     *
+     * Uses a static cache to avoid repeated DB queries when called in a loop.
      */
-    protected function mapSheinCategoryToLocal(?string $sheinCategory, ?string $productName): ?int
+    protected function mapSheinCategoryToLocal(?string $sheinCategory, ?string $productName, ?string $sheinCatId = null): ?int
     {
-        if (!$sheinCategory && !$productName) {
+        if (!$sheinCategory && !$productName && !$sheinCatId) {
             return null;
         }
 
-        $searchText = mb_strtolower(($sheinCategory ?? '') . ' ' . ($productName ?? ''));
+        // Priority 1: exact match on Category.shein_category_id
+        if ($sheinCatId !== null && $sheinCatId !== '') {
+            if (self::$sheinCategoryIdMap === null) {
+                self::$sheinCategoryIdMap = Category::where('is_active', true)
+                    ->whereNotNull('shein_category_id')
+                    ->where('shein_category_id', '!=', '')
+                    ->pluck('id', 'shein_category_id')
+                    ->mapWithKeys(static fn ($id, $key) => [trim((string) $key) => (int) $id])
+                    ->toArray();
+            }
 
-        // First: check database traffic_keywords (highest priority)
-        $trafficCategories = Category::where('is_active', true)
-            ->whereNotNull('traffic_keywords')
-            ->where('traffic_keywords', '!=', '')
-            ->get(['id', 'traffic_keywords']);
+            $key = trim((string) $sheinCatId);
+            if (isset(self::$sheinCategoryIdMap[$key])) {
+                return self::$sheinCategoryIdMap[$key];
+            }
+        }
 
-        $dbMapping = [];
-        foreach ($trafficCategories as $cat) {
-            $keywords = array_filter(array_map('trim', explode(',', $cat->traffic_keywords)));
-            foreach ($keywords as $kw) {
-                $kw = mb_strtolower(trim($kw));
-                if ($kw !== '') {
-                    $dbMapping[$kw] = $cat->id;
+        // Priority 2: traffic_keywords from the database
+        if (self::$categoryKeywordMap === null) {
+            self::$categoryKeywordMap = [];
+            $trafficCategories = Category::where('is_active', true)
+                ->whereNotNull('traffic_keywords')
+                ->where('traffic_keywords', '!=', '')
+                ->get(['id', 'traffic_keywords']);
+
+            foreach ($trafficCategories as $cat) {
+                $keywords = array_filter(array_map('trim', explode(',', $cat->traffic_keywords)));
+                foreach ($keywords as $kw) {
+                    $kw = mb_strtolower(trim($kw));
+                    if ($kw !== '') {
+                        self::$categoryKeywordMap[$kw] = (int) $cat->id;
+                    }
                 }
             }
         }
 
-        // Score database keywords first
-        $dbResult = $this->scoreCategoryMatch($searchText, $dbMapping);
+        $searchText = mb_strtolower(($sheinCategory ?? '') . ' ' . ($productName ?? ''));
+
+        $dbResult = $this->scoreCategoryMatch($searchText, self::$categoryKeywordMap);
         if ($dbResult) return $dbResult;
 
-        // Fallback: built-in rules with scoring
+        // Priority 3: built-in keyword rules
         $builtInRules = $this->getBuiltInCategoryRules();
         return $this->scoreCategoryMatch($searchText, $builtInRules);
     }
@@ -2277,24 +2596,36 @@ class SheinSyncController extends Controller
         $dd['total_stock'] = $productInfo['stock'] ?? null;
         $dd['is_on_sale'] = $productInfo['is_on_sale'] ?? null;
 
-        // Sizes with stock from sku_list
+        // Sizes with stock and per-size prices from sku_list
         $saleAttr = $info['saleAttr'] ?? [];
         $mlsa = $saleAttr['multiLevelSaleAttribute'] ?? [];
         $skuList = $mlsa['sku_list'] ?? [];
 
         $sizesWithStock = [];
+        $sizesWithPrices = [];
         foreach ($skuList as $sku) {
             $ssa = $sku['sku_sale_attr'] ?? [];
             $stock = $sku['stock'] ?? 0;
+            $priceInfo = $sku['priceInfo'] ?? [];
+            $skuSalePrice = $priceInfo['salePrice']['amount'] ?? null;
+            $skuRetailPrice = $priceInfo['retailPrice']['amount'] ?? null;
+
             foreach ($ssa as $attr) {
+                $attrName = $attr['attr_name'] ?? '';
                 $name = $attr['attr_value_name'] ?? null;
-                if ($name) {
+                // Keep size attributes; fall back to any attr if attr_name is missing.
+                if ($name && ($attrName === '' || str_contains(strtolower($attrName), 'مقاس') || str_contains(strtolower($attrName), 'size'))) {
                     $sizesWithStock[$name] = (int) $stock;
+                    $sizesWithPrices[$name] = [
+                        'sale_price' => $skuSalePrice,
+                        'retail_price' => $skuRetailPrice,
+                    ];
                 }
             }
         }
         if (!empty($sizesWithStock)) {
             $dd['sizes_with_stock'] = $sizesWithStock;
+            $dd['sizes_with_prices'] = $sizesWithPrices;
         }
 
         unset($dd);

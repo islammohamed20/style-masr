@@ -156,7 +156,7 @@ class SheinApiBrowserController extends Controller
             'currency'          => $request->currency ?? 'SAR',
             'main_image_url'    => $request->main_image_url,
             'image_urls'        => $request->image_urls ?? [],
-            'url'               => 'https://www.shein.com/product/' . $request->goods_id . '.html',
+            'url'               => 'https://ar.shein.com/product/' . $request->goods_id . '.html',
             'colors_json'       => $request->colors_json ?? [],
             'sizes_json'        => $request->sizes_json ?? [],
             'attributes_json'   => $request->attributes_json ?? [],
@@ -766,7 +766,7 @@ class SheinApiBrowserController extends Controller
                 'price'          => $price,
                 'sale_price'     => $salePrice,
                 'currency'       => $currency,
-                'url'            => 'https://www.shein.com/product/' . $goodsId . '.html',
+                'url'            => 'https://ar.shein.com/product/' . $goodsId . '.html',
                 'category'       => $item['cat_name'] ?? $item['category'] ?? 'شنط',
                 'colors'         => $item['colorList'] ?? $item['colors'] ?? [],
                 'sizes'          => $item['sizeList'] ?? $item['sizes'] ?? [],
@@ -801,7 +801,7 @@ class SheinApiBrowserController extends Controller
             if (!$contents) return null;
             $ext  = pathinfo(parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION) ?: 'jpg';
             if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'])) $ext = 'jpg';
-            $path = 'products/shein_' . Str::random(16) . '.' . $ext;
+            $path = 'products/sm_' . Str::random(16) . '.' . $ext;
             Storage::disk('public')->put($path, $contents);
             return $path;
         } catch (\Throwable $e) {

@@ -1,6 +1,6 @@
 <section>
     <header>
-        <h2 class="text-xl font-bold text-[#1A1A1A] font-poppins">
+        <h2 class="text-xl font-bold text-ink font-poppins">
             {{ __('messages.profile.edit_profile') }}
         </h2>
         <p class="mt-1 text-sm text-gray-500">
@@ -28,10 +28,10 @@
             <x-input-error class="mt-2 text-red-600 text-sm" :messages="$errors->get('email')" />
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
-                <div class="mt-2 p-3 bg-red-50 rounded-lg text-sm border border-red-100">
+                <div class="mt-2 p-3 bg-red-50 rounded-sm text-sm border border-red-100">
                     <p class="text-gray-800">
                         {{ __('messages.profile.email_unverified') }}
-                        <button form="send-verification" class="text-[#C9A84C] font-bold hover:underline focus:outline-none">
+                        <button form="send-verification" class="text-ink font-bold hover:underline focus:outline-none">
                             {{ __('messages.profile.resend_verification') }}
                         </button>
                     </p>

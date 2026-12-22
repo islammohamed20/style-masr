@@ -53,7 +53,10 @@ class SheinLiveService
     }
 
     /**
-     * Fetch raw product data from SHEIN API.
+     * Fetch raw product data from SHEIN API via BrightData Web Unlocker.
+     *
+     * All SHEIN traffic is routed through BrightData (no direct scraping /
+     * headless browser) to avoid blocks and keep costs predictable.
      */
     private static function fetchFromSheinApi(string $goodsId, string $country): ?array
     {
@@ -66,17 +69,30 @@ class SheinLiveService
             'language' => 'ar',
             'currency' => 'SAR',
         ];
+        $targetUrl = $url . '?' . http_build_query($params);
 
-        $response = Http::withHeaders([
-            'User-Agent' => 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-            'Accept' => 'application/json',
-            'Referer' => 'https://www.shein.com/',
-        ])
-        ->timeout(15)
-        ->get($url, $params);
+        $apiKey = config('services.brightdata.api_key');
+        $zone   = config('services.brightdata.zone', 'web_unlocker1');
+        $apiUrl = config('services.brightdata.api_url', 'https://api.brightdata.com/request');
+
+        if (!$apiKey) {
+            Log::warning('SheinLiveService: BrightData API key missing — cannot fetch SHEIN product');
+            return null;
+        }
+
+        $response = Http::timeout(90)
+            ->withHeaders([
+                'Content-Type'  => 'application/json',
+                'Authorization' => 'Bearer ' . $apiKey,
+            ])
+            ->post($apiUrl, [
+                'zone'   => $zone,
+                'url'    => $targetUrl,
+                'format' => 'raw',
+            ]);
 
         if (!$response->successful()) {
-            Log::info("SheinLiveService: API returned {$response->status()} for goods_id={$goodsId}");
+            Log::info("SheinLiveService: BrightData returned {$response->status()} for goods_id={$goodsId}");
             return null;
         }
 

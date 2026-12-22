@@ -2,6 +2,7 @@ import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
 
 export default {
+    darkMode: 'class', // enable dark mode via class
     content: [
         './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
         './storage/framework/views/*.php',
@@ -11,10 +12,21 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Cairo', 'Figtree', ...defaultTheme.fontFamily.sans],
-                poppins: ['Poppins', 'sans-serif'],
+                sans: ['Figtree', 'Almarai', ...defaultTheme.fontFamily.sans],
+                display: ['Figtree', 'Almarai', 'sans-serif'],
+                poppins: ['Figtree', 'Almarai', 'sans-serif'],
             },
             colors: {
+                // These follow the light/dark mode: values are in resources/css/app.css (--c-*)
+                'ink': { DEFAULT: 'rgb(var(--c-ink) / <alpha-value>)', 800: 'rgb(var(--c-ink-soft) / <alpha-value>)', 700: 'rgb(var(--c-ink-soft) / <alpha-value>)' },
+                'paper': 'rgb(var(--c-paper) / <alpha-value>)', // text on top of bg-ink
+                'bar': 'rgb(var(--c-bar) / <alpha-value>)', // header and footer
+                'ivory': { DEFAULT: 'rgb(var(--c-page) / <alpha-value>)', 100: 'rgb(var(--c-page) / <alpha-value>)', 200: 'rgb(var(--c-fill) / <alpha-value>)' },
+                'line': { DEFAULT: 'rgb(var(--c-line) / <alpha-value>)', strong: 'rgb(var(--c-line-strong) / <alpha-value>)' },
+                'muted': { DEFAULT: 'rgb(var(--c-muted) / <alpha-value>)', 300: 'rgb(var(--c-muted-soft) / <alpha-value>)' },
+                'bronze': { 50: '#F4F4F4', 100: '#EAEAEA', 300: '#CCCCCC', 500: '#111111', 600: '#111111', 700: '#000000' },
+                'sale': { DEFAULT: '#E3002B' },
+                'sand': { DEFAULT: 'rgb(var(--c-sand) / <alpha-value>)' },
                 'gold': {
                     50:  '#FFF9EC',
                     100: '#F5E9C4',

@@ -6,14 +6,13 @@
 <div class="relative min-h-[80vh] flex items-center justify-center py-12 px-4">
     <!-- Background Image -->
     <div class="absolute inset-0 z-0">
-        <img src="{{ asset('storage/categories/dresses.png') }}" alt="Background" class="w-full h-full object-cover">
-        <div class="absolute inset-0 bg-black/60"></div>
+        <div class="absolute inset-0 bg-ivory"></div>
     </div>
 
     <!-- Preferences Card -->
     <div class="card w-full max-w-lg p-8 md:p-10 relative z-10 shadow-2xl bg-white/95 backdrop-blur-sm border border-white/20">
         <div class="text-center mb-8">
-            <div class="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4 text-primary-600 shadow-inner">
+            <div class="w-16 h-16 bg-ivory-200 rounded-full flex items-center justify-center mx-auto mb-4 text-ink shadow-inner">
                 <i class="fas fa-bell text-3xl"></i>
             </div>
             <h2 class="text-3xl font-bold mb-2 text-gray-800">تفضيلات الإشعارات</h2>
@@ -21,7 +20,7 @@
         </div>
 
         @if (session('success'))
-            <div class="mb-4 p-4 bg-green-100 border border-green-400 text-green-700 rounded-lg">
+            <div class="mb-4 p-4 bg-green-100 border border-green-400 text-green-700 rounded-sm">
                 {{ session('success') }}
             </div>
         @endif
@@ -31,8 +30,8 @@
 
             <div class="space-y-4 mb-8">
                 <!-- Email Option -->
-                <label class="flex items-center gap-4 p-5 border-2 rounded-xl cursor-pointer transition hover:border-primary-300 {{ old('notify_email', $user->notify_email) ? 'border-primary-500 bg-primary-50' : 'border-gray-200' }}">
-                    <input type="checkbox" name="notify_email" value="1" {{ old('notify_email', $user->notify_email) ? 'checked' : '' }} class="w-6 h-6 rounded border-gray-300 text-primary-500 shadow-sm focus:ring-primary-400 cursor-pointer">
+                <label class="flex items-center gap-4 p-5 border-2 rounded-sm cursor-pointer transition hover:border-line-strong {{ old('notify_email', $user->notify_email) ? 'border-ink bg-ivory' : 'border-gray-200' }}">
+                    <input type="checkbox" name="notify_email" value="1" {{ old('notify_email', $user->notify_email) ? 'checked' : '' }} class="w-6 h-6 rounded border-gray-300 text-ink shadow-sm focus:ring-ink cursor-pointer">
                     <div class="flex items-center gap-3 flex-1">
                         <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-500">
                             <i class="fas fa-envelope text-xl"></i>
@@ -45,8 +44,8 @@
                 </label>
 
                 <!-- WhatsApp Option -->
-                <label class="flex items-center gap-4 p-5 border-2 rounded-xl cursor-pointer transition hover:border-primary-300 {{ old('notify_whatsapp', $user->notify_whatsapp) ? 'border-primary-500 bg-primary-50' : 'border-gray-200' }}">
-                    <input type="checkbox" name="notify_whatsapp" value="1" {{ old('notify_whatsapp', $user->notify_whatsapp) ? 'checked' : '' }} class="w-6 h-6 rounded border-gray-300 text-primary-500 shadow-sm focus:ring-primary-400 cursor-pointer">
+                <label class="flex items-center gap-4 p-5 border-2 rounded-sm cursor-pointer transition hover:border-line-strong {{ old('notify_whatsapp', $user->notify_whatsapp) ? 'border-ink bg-ivory' : 'border-gray-200' }}">
+                    <input type="checkbox" name="notify_whatsapp" value="1" {{ old('notify_whatsapp', $user->notify_whatsapp) ? 'checked' : '' }} class="w-6 h-6 rounded border-gray-300 text-ink shadow-sm focus:ring-ink cursor-pointer">
                     <div class="flex items-center gap-3 flex-1">
                         <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center text-green-500">
                             <i class="fab fa-whatsapp text-xl"></i>
@@ -60,7 +59,7 @@
             </div>
 
             <!-- Info Box -->
-            <div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-sm">
                 <div class="flex items-start gap-3">
                     <i class="fas fa-info-circle text-blue-500 mt-1"></i>
                     <p class="text-sm text-blue-700">

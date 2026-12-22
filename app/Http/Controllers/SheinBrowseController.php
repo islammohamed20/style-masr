@@ -112,7 +112,7 @@ class SheinBrowseController extends Controller
                         'goods_name'  => $dbProduct->name_ar ?: $dbProduct->name_en,
                         'goods_img'   => $primaryImage,
                         'goods_imgs'  => array_map(fn($img) => ['origin_image' => $img], $images),
-                        'goods_url'   => 'https://www.shein.com/product/' . $itemId . '.html',
+                        'goods_url'   => 'https://ar.shein.com/product/' . $itemId . '.html',
                         'salePrice'   => ['amount' => $dbProduct->cost, 'currency' => 'SAR'],
                         'retailPrice' => ['amount' => $dbProduct->cost, 'currency' => 'SAR'],
                         'price_egp'   => $dbProduct->price,

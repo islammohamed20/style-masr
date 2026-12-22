@@ -91,6 +91,9 @@
                     <a href="{{ route('control-style.shein.settings') }}" class="btn btn-primary btn-sm">
                         <i class="fas fa-cog"></i> إعدادات العملة
                     </a>
+                    <a href="{{ route('control-style.shein.brightdata-sync') }}" class="btn btn-sm" style="background: #1e3a8a; color: white; border: none;">
+                        <i class="fas fa-sync-alt"></i> BrightData Sync
+                    </a>
                     <a href="{{ route('control-style.categories.index') }}" class="btn btn-dark btn-sm">
                         <i class="fas fa-folder"></i> إدارة التصنيفات
                     </a>
