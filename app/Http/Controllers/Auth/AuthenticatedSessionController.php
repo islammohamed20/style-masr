@@ -22,8 +22,14 @@ class AuthenticatedSessionController extends Controller
     /**
      * Display the login view.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
+        // "?return=/product/x" sends the customer back after signing in; only same-site paths are accepted.
+        $return = (string) $request->query('return', '');
+        if (str_starts_with($return, '/') && !str_starts_with($return, '//') && !str_contains($return, '\\')) {
+            $request->session()->put('url.intended', url($return));
+        }
+
         return view('auth.login');
     }
 

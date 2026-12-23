@@ -403,43 +403,38 @@
                     <span class="font-extrabold text-ink tabular-nums" x-text="@js($curPre) + totalPrice + @js($curPost)"></span>
                 </p>
 
-                <div class="flex items-stretch gap-2.5 h-14">
+                {{-- One row: quantity, add to cart, wishlist --}}
+                <div class="cta-row">
                     <div class="qty-stepper" role="group" aria-label="{{ __('messages.ui.quantity') }}">
                         <button type="button" @click="qty = Math.max(1, qty - 1)" :disabled="qty <= 1"
                                 aria-label="{{ __('messages.ui.qty_decrease') }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M5 12h14"/></svg>
                         </button>
-                        <output class="w-8 text-center text-base font-bold text-ink tabular-nums select-none" x-text="qty" aria-live="polite">1</output>
+                        <output class="w-7 sm:w-8 text-center text-base font-bold text-ink tabular-nums select-none" x-text="qty" aria-live="polite">1</output>
                         <button type="button" @click="qty = Math.min(maxQty, qty + 1)" :disabled="qty >= maxQty"
                                 aria-label="{{ __('messages.ui.qty_increase') }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
                         </button>
                     </div>
 
-                    <button type="submit" class="btn-cart btn-primary flex-1 min-w-0 !px-3 text-base" :disabled="adding" :aria-busy="adding">
-                        <svg x-show="!adding" class="hidden min-[380px]:block w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 8.25h13.5l-1 12H6.25l-1-12zM9 8.25V7a3 3 0 016 0v1.25"/></svg>
+                    <button type="submit" class="btn-cart btn-primary cta-btn" :disabled="adding" :aria-busy="adding">
+                        <svg x-show="!adding" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 8.25h13.5l-1 12H6.25l-1-12zM9 8.25V7a3 3 0 016 0v1.25"/></svg>
                         <svg x-show="adding" x-cloak class="w-5 h-5 shrink-0 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
                         <span class="truncate">{{ __('messages.ui.add_to_bag') }}</span>
                     </button>
 
                     @auth
                     <button type="button" @click="toggleWishlist($event)" aria-label="{{ __('messages.ui.wishlist') }}" aria-pressed="{{ $inWishlist ? 'true' : 'false' }}"
-                            class="w-14 shrink-0 rounded-[6px] border flex items-center justify-center transition
-                                   {{ $inWishlist ? 'border-ink text-red-500' : 'border-line-strong text-ink hover:border-ink' }}">
-                        <i class="{{ $inWishlist ? 'fas' : 'far' }} fa-heart text-xl"></i>
+                            class="cta-heart {{ $inWishlist ? 'border-ink text-red-500' : 'border-line-strong text-ink' }}">
+                        <i class="{{ $inWishlist ? 'fas' : 'far' }} fa-heart text-lg"></i>
                     </button>
                     @else
                     <button type="button" onclick="toggleWishlistAjax('{{ $product->id }}', this)" aria-label="{{ __('messages.ui.wishlist') }}"
-                            class="w-14 shrink-0 rounded-[6px] border border-line-strong flex items-center justify-center text-ink hover:border-ink transition">
-                        <i class="far fa-heart text-xl"></i>
+                            class="cta-heart border-line-strong text-ink">
+                        <i class="far fa-heart text-lg"></i>
                     </button>
                     @endauth
                 </div>
-
-                <button type="button" @click="handleBuyNow($event)" class="btn-outline w-full h-14 text-base" :disabled="buying" :aria-busy="buying">
-                    <svg x-show="buying" x-cloak class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-                    <span>{{ __('messages.ui.buy_now') }}</span>
-                </button>
             </div>
         </form>
 
@@ -475,8 +470,8 @@
 
 
 {{-- ====== TABS ====== --}}
-<div class="mt-8 lg:mt-12"
-     x-data="{ activeTab: 'desc' }">
+<div id="reviews" class="mt-8 lg:mt-12 scroll-mt-28"
+     x-data="{ activeTab: location.hash === '#reviews' ? 'reviews' : 'desc' }">
 
     <div class="flex lg:justify-center gap-2 border-b border-line overflow-x-auto thin-scroll">
         <button type="button" @click="activeTab = 'desc'"
@@ -547,6 +542,7 @@
             <p class="text-sm">{{ __('messages.product.no_reviews') }}</p>
         </div>
         @endif
+        @include("partials.review-form")
     </div>
 </div>
 
@@ -566,8 +562,6 @@
     </div>
 </section>
 @endif
-
-    @include("partials.review-form")
 
 
 {{-- ====== LIGHTBOX ====== --}}
@@ -707,7 +701,6 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
         selectedAttrLabels: {},
         qty: 1,
         adding: false,
-        buying: false,
         priceRange:      priceRange || null,
         currentPrice:    priceRange ? priceRange.min : (baseSale ?? basePrice),
         currentOldPrice: priceRange ? null : (baseSale ? basePrice : null),
@@ -803,7 +796,7 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
         },
 
         async handleAddToCart(event) {
-            if (this.adding || this.buying) return;
+            if (this.adding) return;
             this.adding = true;
             try { await this.addToBag(event.target); } finally { this.adding = false; }
         },
@@ -1041,17 +1034,6 @@ function productPage({ images, variantsMap, variantAttrMap, colorImagesMap, prod
         },
         prevImage() { this.goToImage((this.activeIndex - 1 + this.images.length) % this.images.length); },
         nextImage() { this.goToImage((this.activeIndex + 1) % this.images.length); },
-
-        async handleBuyNow() {
-            if (this.adding || this.buying) return;
-            const form = document.getElementById('product-form');
-            if (!form) return;
-            this.buying = true;
-            let ok = false;
-            try { ok = await this.addToBag(form); } finally { if (!ok) this.buying = false; }
-            // Go to checkout only once the item is really in the bag; keep the spinner while the page changes.
-            if (ok) window.location.href = '{{ route("checkout.index") }}';
-        },
 
         init() {
             this.baseImages = Array.isArray(this.images) ? [...this.images] : [];

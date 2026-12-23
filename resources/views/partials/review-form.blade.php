@@ -45,9 +45,12 @@
 </div>
 @endif
 @else
-<div class="mt-6 pt-6 border-t border-gray-100">
-    <p class="text-sm text-muted-300">
-        <a href="{{ route("login") }}" class="text-ink hover:underline">{{ __('messages.auth.login') }}</a> {{ __('messages.product.login_to_review') }}
-    </p>
+<div id="review-form" class="mt-6 pt-6 border-t border-line">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between rounded-sm bg-ivory px-4 py-4">
+        <p class="flex items-center gap-2.5 text-sm font-bold text-ink">
+            <i class="far fa-star text-base" aria-hidden="true"></i>{{ __('messages.product.login_first_to_review') }}
+        </p>
+        <a href="{{ route('login', ['return' => '/' . ltrim(request()->path(), '/') . '#reviews']) }}" class="btn-primary !py-2.5 text-sm shrink-0">{{ __('messages.auth.login') }}</a>
+    </div>
 </div>
 @endauth

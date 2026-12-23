@@ -75,7 +75,7 @@
 
                 {{-- Remove button (top-left) --}}
                 <button type="button"
-                        class="absolute left-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-red-500 shadow-sm backdrop-blur transition hover:bg-red-500 hover:text-white active:scale-90"
+                        class="absolute left-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-paper/90 text-red-500 shadow-sm backdrop-blur transition hover:bg-red-500 hover:text-white active:scale-90"
                         title="{{ __('messages.product.remove_from_wishlist') }}"
                         onclick="removeFromWishlist(event, {{ $wish->id }}, this)">
                     <i class="fas fa-trash-alt text-sm"></i>

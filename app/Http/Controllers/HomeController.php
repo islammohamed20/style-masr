@@ -51,12 +51,12 @@ class HomeController extends Controller
     }
 
     /**
-     * The small two-product panels. A panel appears only when two real products fit it,
+     * The product rows under the categories (up to 12 products each). A row appears only when at least two real products fit it,
      * and "best sellers" only when something has actually been sold or marked as such.
      */
     private function panels(StorefrontService $storefront): Collection
     {
-        $pick = fn ($query) => $query->whereHas('primaryImage')->take(2)->get();
+        $pick = fn ($query) => $query->whereHas('primaryImage')->take(12)->get();
 
         $bestsellers = $pick($storefront->visibleProducts()->where('sales_count', '>', 0)->orderByDesc('sales_count'));
         if ($bestsellers->count() < 2) {
@@ -85,6 +85,6 @@ class HomeController extends Controller
                 'url' => route('products.index', ['max_price' => self::BUDGET]),
                 'products' => $pick($storefront->visibleProducts()->where('price', '<=', self::BUDGET)->inRandomOrder()),
             ],
-        ])->filter(fn ($panel) => $panel['products']->count() === 2)->take(3)->values();
+        ])->filter(fn ($panel) => $panel['products']->count() >= 2)->take(3)->values();
     }
 }

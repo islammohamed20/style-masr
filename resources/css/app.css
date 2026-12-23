@@ -97,7 +97,7 @@
         @apply inline-flex items-center justify-center gap-2 bg-ivory-200 text-ink font-bold py-3 px-6 rounded-[6px] transition duration-150 hover:bg-line-strong focus:outline-none;
     }
     .btn-outline {
-        @apply inline-flex items-center justify-center gap-2 border border-ink bg-white text-ink font-bold py-3 px-6 rounded-[6px] transition duration-150 hover:bg-ink hover:text-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2;
+        @apply inline-flex items-center justify-center gap-2 border border-ink bg-paper text-ink font-bold py-3 px-6 rounded-[6px] transition duration-150 hover:bg-ink hover:text-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2;
     }
 
     /* ---------- Surfaces ---------- */
@@ -141,12 +141,21 @@
     .container-lux {
         @apply mx-auto w-full max-w-[1320px] px-3 sm:px-5 lg:px-6;
     }
-    /* Quantity stepper on the product page */
+    /* Product page: quantity, add to cart, buy now and wishlist in one row */
+    .cta-row {
+        @apply flex items-stretch gap-1.5 sm:gap-2 h-12 sm:h-14;
+    }
+    .cta-btn {
+        @apply flex-1 basis-0 min-w-0 !px-2 !py-0 text-[13px] min-[380px]:text-sm sm:text-base whitespace-nowrap;
+    }
+    .cta-heart {
+        @apply w-11 sm:w-14 shrink-0 rounded-[6px] border flex items-center justify-center transition hover:border-ink;
+    }
     .qty-stepper {
         @apply inline-flex items-center shrink-0 rounded-[6px] border border-line-strong;
     }
     .qty-stepper > button {
-        @apply w-11 h-full inline-flex items-center justify-center text-ink transition hover:bg-ivory-200 disabled:text-muted-300 disabled:hover:bg-transparent disabled:cursor-not-allowed;
+        @apply w-8 sm:w-11 h-full inline-flex items-center justify-center text-ink transition hover:bg-ivory-200 disabled:text-muted-300 disabled:hover:bg-transparent disabled:cursor-not-allowed;
     }
     /* Size boxes on product cards */
     .size-chip {
@@ -273,6 +282,15 @@ html.dark .text-indigo-500, html.dark .text-indigo-600, html.dark .text-indigo-7
 html.dark .border-indigo-100, html.dark .border-indigo-200, html.dark .border-indigo-300, html.dark .border-indigo-400 { border-color: rgb(99 102 241 / .45) !important; }
 html.dark .text-sale, html.dark .hover\:text-sale:hover { color: #FF6B81; }
 html.dark .\!text-sale { color: #FF6B81 !important; }
+
+/* Placeholders, empty stars and faint dividers stay faint in dark mode */
+html.dark .text-gray-200, html.dark .text-gray-300 { color: #5A5A5A !important; }
+html.dark .border-gray-50 { border-color: #262626 !important; }
+html.dark .from-gray-100 { --tw-gradient-from: #262626 var(--tw-gradient-from-position) !important; --tw-gradient-to: rgb(38 38 38 / 0) var(--tw-gradient-to-position) !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important; }
+html.dark .to-gray-200 { --tw-gradient-to: #2E2E2E var(--tw-gradient-to-position) !important; }
+
+/* Checkboxes and radios: dark box until ticked */
+html.dark input[type=checkbox]:not(:checked), html.dark input[type=radio]:not(:checked) { background-color: #242424; border-color: #6B6B6B; }
 
 /* Form fields without a colour of their own */
 html.dark input:not([type=checkbox]):not([type=radio]):not([type=range]):not(.bg-transparent), html.dark select, html.dark textarea {

@@ -14,19 +14,15 @@
     <meta name="description" content="@yield('description', $defaultDescription)">
     <meta name="theme-color" content="#FFFFFF">
     <script>
-    // Before the first paint: the customer's own choice, otherwise the device's setting
+    // Before the first paint: the customer's own choice, otherwise light (the owner wants light for first visits)
     (function () {
-        var saved = null, device = window.matchMedia('(prefers-color-scheme: dark)');
+        var saved = null;
         try { saved = localStorage.getItem('sm_mode'); } catch (e) {}
         window.applyTheme = function (dark) {
             document.documentElement.classList.toggle('dark', dark);
             document.querySelector('meta[name="theme-color"]').content = dark ? '#0A0A0A' : '#FFFFFF';
         };
-        window.applyTheme(saved ? saved === 'dark' : device.matches);
-        if (!saved && device.addEventListener) device.addEventListener('change', function (e) {
-            try { if (localStorage.getItem('sm_mode')) return; } catch (x) {}
-            window.applyTheme(e.matches);
-        });
+        window.applyTheme(saved === 'dark');
     })();
     </script>
     <meta name="mobile-web-app-capable" content="yes">

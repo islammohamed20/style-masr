@@ -105,43 +105,49 @@
         @endforeach
     </ul>
 
-    {{-- ============ CATEGORIES ============ --}}
+    {{-- ============ CATEGORIES: one row, swipe when there are more than fit ============ --}}
     @if($categories->count() > 1)
-    <nav class="max-lg:bg-white max-lg:rounded-sm max-lg:py-4 flex flex-wrap justify-center gap-y-4 lg:gap-y-6" aria-label="{{ __('messages.ui.shop_by_category') }}">
-        @foreach($categories->take(16) as $cat)
-        <a href="{{ $listing(['category' => $cat['slug']]) }}" class="group basis-1/5 lg:basis-[12.5%] px-1 flex flex-col items-center gap-2 text-[13px] lg:text-[15px] text-center leading-snug">
-            <span class="block w-[60px] h-[60px] rounded-[22px] lg:w-[104px] lg:h-[104px] lg:rounded-[38px] overflow-hidden bg-ivory-200">
-                @if($cat['cover'])<img src="{{ $cat['cover'] }}" alt="" loading="lazy" class="w-full h-full object-cover object-top transition duration-300 group-hover:scale-105">@endif
-            </span>
-            {{ $catName($cat) }}
-        </a>
-        @endforeach
-    </nav>
-    @endif
-
-    {{-- ============ PANELS ============ --}}
-    @if($panels->isNotEmpty())
-    <div class="grid grid-cols-2 {{ ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3'][$panels->count()] }} gap-2 lg:gap-3.5">
-        @foreach($panels as $panel)
-        <section class="panel p-2.5 lg:p-3.5 {{ $loop->last && $panels->count() % 2 ? 'max-lg:col-span-2' : '' }}">
-            <a href="{{ $panel['url'] }}" class="flex items-center justify-between mb-2.5">
-                <h2 class="text-base lg:text-xl font-extrabold">{{ $panel['title'] }}</h2>
-                <svg class="w-[18px] h-[18px] ltr:rotate-180" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>
-            </a>
-            <div class="grid grid-cols-2 gap-1.5 lg:gap-2.5">
-                @foreach($panel['products'] as $p)
-                @php $cut = $p->sale_price && $p->sale_price < $p->price; @endphp
-                <a href="{{ route('products.show', $p->slug) }}" class="block min-w-0" aria-label="{{ localized($p, 'name') }}">
-                    <img src="{{ $storefront->imageUrl($p->primaryImage->thumbnail_path ?: $p->primaryImage->image_path) }}" alt="" loading="lazy" class="w-full h-[112px] sm:h-[200px] lg:h-[212px] object-cover rounded bg-ivory-200">
-                    <span class="block mt-1.5 font-extrabold text-[15px] lg:text-[19px] tabular-nums truncate {{ $cut ? 'text-sale' : '' }}">{{ money($p->final_price) }}</span>
-                    <span class="block text-[13px] text-muted truncate">{{ $cut ? __('messages.ui.was', ['amount' => money($p->price)]) : localized($p->category, 'name') }}</span>
+    <nav class="panel relative py-4 lg:py-5" aria-label="{{ __('messages.ui.shop_by_category') }}" x-data="hScroll()">
+        <div x-ref="track" @scroll.passive="update()" class="overflow-x-auto scrollbar-hide snap-x">
+            <div class="flex w-max mx-auto gap-0.5 px-1 lg:gap-3 lg:px-3">
+                @foreach($categories->take(16) as $cat)
+                <a href="{{ $listing(['category' => $cat['slug']]) }}" class="group snap-start shrink-0 w-[70px] lg:w-[124px] flex flex-col items-center gap-2 text-[13px] lg:text-[15px] text-center leading-snug">
+                    <span class="block w-[64px] h-[64px] rounded-[22px] lg:w-[104px] lg:h-[104px] lg:rounded-[38px] overflow-hidden bg-ivory-200">
+                        @if($cat['cover'])<img src="{{ $cat['cover'] }}" alt="" loading="lazy" class="w-full h-full object-cover object-top transition duration-300 group-hover:scale-105">@endif
+                    </span>
+                    <span class="line-clamp-2">{{ $catName($cat) }}</span>
                 </a>
                 @endforeach
             </div>
-        </section>
-        @endforeach
-    </div>
+        </div>
+        @include('partials.hscroll-arrows')
+    </nav>
     @endif
+
+    {{-- ============ PRODUCT ROWS (deals, best sellers, new in, budget): full width, swipe for more ============ --}}
+    @foreach($panels as $panel)
+    <section class="panel relative p-2.5 lg:p-4" x-data="hScroll()">
+        <a href="{{ $panel['url'] }}" class="flex items-center justify-between mb-2.5 lg:mb-3.5">
+            <h2 class="text-base lg:text-xl font-extrabold">{{ $panel['title'] }}</h2>
+            <span class="flex items-center gap-1 text-[13px] lg:text-sm text-muted">{{ __('messages.ui.view_all') }}
+                <svg class="w-4 h-4 ltr:rotate-180" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>
+            </span>
+        </a>
+        <div x-ref="track" @scroll.passive="update()" class="flex gap-2 lg:gap-3 overflow-x-auto scrollbar-hide snap-x">
+            @foreach($panel['products'] as $p)
+            @php $cut = $p->sale_price && $p->sale_price < $p->price; @endphp
+            <a href="{{ route('products.show', $p->slug) }}" class="group snap-start shrink-0 w-[38%] sm:w-[23%] lg:w-[calc((100%-5*0.75rem)/6)] min-w-0" aria-label="{{ localized($p, 'name') }}">
+                <span class="block aspect-[3/4] rounded overflow-hidden bg-ivory-200">
+                    <img src="{{ $storefront->imageUrl($p->primaryImage->thumbnail_path ?: $p->primaryImage->image_path) }}" alt="" loading="lazy" class="w-full h-full object-cover transition duration-300 group-hover:scale-[1.03]">
+                </span>
+                <span class="block mt-1.5 font-extrabold text-[15px] lg:text-[17px] tabular-nums truncate {{ $cut ? 'text-sale' : '' }}">{{ money($p->final_price) }}</span>
+                <span dir="auto" class="block text-[13px] text-muted truncate {{ $isRtl ? 'text-right' : 'text-left' }}">{{ $cut ? __('messages.ui.was', ['amount' => money($p->price)]) : localized($p, 'name') }}</span>
+            </a>
+            @endforeach
+        </div>
+        @include('partials.hscroll-arrows')
+    </section>
+    @endforeach
 
     {{-- ============ TRUST (desktop) ============ --}}
     <ul class="panel hidden lg:flex justify-around px-5 py-4 text-[15px] font-bold">
@@ -204,6 +210,22 @@
 
 @push('scripts')
 <script>
+// A row that scrolls sideways; the arrows show (on wide screens) only when there is more to see that way.
+function hScroll() {
+    return {
+        canPrev: false, canNext: false,
+        init() { this.$nextTick(() => this.update()); addEventListener('resize', () => this.update(), { passive: true }); },
+        update() {
+            const t = this.$refs.track; if (!t) return;
+            const max = t.scrollWidth - t.clientWidth, pos = Math.abs(t.scrollLeft);
+            this.canPrev = pos > 4; this.canNext = max - pos > 4;
+        },
+        move(dir) {
+            const t = this.$refs.track, rtl = getComputedStyle(t).direction === 'rtl';
+            t.scrollBy({ left: dir * (rtl ? -1 : 1) * t.clientWidth * 0.8, behavior: 'smooth' });
+        },
+    };
+}
 // Home feed: every tab is a listing URL, so the cards come from the listing page itself.
 function homeFeed(tabs, more) {
     return {

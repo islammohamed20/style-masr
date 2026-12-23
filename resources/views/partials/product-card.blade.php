@@ -69,12 +69,12 @@
         </button>
 
         @if($needsOptions)
-        <a href="{{ $productUrl }}#product-form" class="absolute bottom-2 end-2 w-10 h-10 rounded-full inline-flex items-center justify-center bg-white text-ink shadow hover:bg-ink hover:text-paper transition"
+        <a href="{{ $productUrl }}#product-form" class="absolute bottom-2 end-2 w-10 h-10 rounded-full inline-flex items-center justify-center bg-paper text-ink shadow hover:bg-ink hover:text-paper transition"
            aria-label="{{ __('messages.ui.choose_options') }}: {{ localized($product, 'name') }}">
             <svg class="w-[21px] h-[21px]" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 8.25h13.5l-1 12H6.25l-1-12zM9 8.25V7a3 3 0 016 0v1.25"/></svg>
         </a>
         @else
-        <button type="button" onclick="addToCartAjax({{ $product->id }}, this)" class="absolute bottom-2 end-2 w-10 h-10 rounded-full inline-flex items-center justify-center bg-white text-ink shadow hover:bg-ink hover:text-paper transition"
+        <button type="button" onclick="addToCartAjax({{ $product->id }}, this)" class="absolute bottom-2 end-2 w-10 h-10 rounded-full inline-flex items-center justify-center bg-paper text-ink shadow hover:bg-ink hover:text-paper transition"
                 aria-label="{{ __('messages.ui.add_to_bag') }}: {{ localized($product, 'name') }}">
             <svg class="w-[21px] h-[21px]" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 8.25h13.5l-1 12H6.25l-1-12zM9 8.25V7a3 3 0 016 0v1.25"/></svg>
         </button>
